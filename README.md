@@ -26,7 +26,55 @@ Candidates a ballot leaves out rank below every candidate on it.
   `app/data/indexedDbElections.ts` implements it with IndexedDB.
 - `app/composables/useElections.ts`: the only place that picks the storage
   implementation. Swap it there to move to Firebase.
+- `app/data/sealedElections.ts`: the store for encrypted shares;
+  `app/composables/useSharedElections.ts` encrypts, decrypts and picks the
+  Firestore implementation. `app/plugins/firebase.client.ts` loads the
+  Firebase SDK lazily, in the browser only.
 - `app/components/PairwiseGraph.vue`, `PairwiseTable.vue`: the graph and matrix.
+
+## Encrypted sharing
+
+"Create encrypted link" on an election uploads a snapshot that only people
+with the link can read:
+
+1. The browser makes a random 128-bit AES-GCM key, gzips the election, and
+   encrypts it (`app/utils/encryption.ts`). The Firestore document id is bound
+   in as authenticated data.
+2. Only `{ v, iv, ciphertext, createdAt }` goes to Firestore
+   (`app/data/firestoreSealedElections.ts`). `firestore.rules` allows create
+   and get-by-id, and nothing else.
+3. The link is `/shared/<id>#key=<key>`. Browsers never send the `#fragment`
+   to a server, so the key isn't in server logs or Referer headers.
+4. On load, an inline script that runs first in `<head>`
+   (`app/utils/scrubShareKeyScript.ts`) takes the key out and calls
+   `history.replaceState`, before Nuxt, the router or analytics run. The key
+   then lives only in memory; after a reload the page asks for the link again.
+
+Any script running on the page could still read the key while it is in memory,
+so don't add third-party scripts you don't trust.
+
+### Firebase setup
+
+1. In the [Firebase console](https://console.firebase.google.com), create a
+   project, add a Web app, and create a Firestore database.
+2. Copy `.env.example` to `.env` and fill in the four
+   `NUXT_PUBLIC_FIREBASE_*` values from the web app's config. They identify the
+   project and are not secrets.
+3. Deploy the rules: `npx firebase-tools deploy --only firestore:rules`
+   (after `npx firebase-tools login` and `use <project-id>`).
+
+For local work without a project, run
+`npx firebase-tools emulators:start --only firestore --project demo-ballotarium`
+and set `NUXT_PUBLIC_FIREBASE_PROJECT_ID=demo-ballotarium` and
+`NUXT_PUBLIC_FIREBASE_EMULATOR_HOST=127.0.0.1:8080` (the other values can be
+any non-empty text).
+
+### Umami
+
+Set `NUXT_PUBLIC_UMAMI_WEBSITE_ID` to turn on Umami (`app/plugins/umami.ts`).
+It loads with `data-exclude-hash`, and a `data-before-send` hook that strips
+any fragment containing `key=` from every payload field. By then the key is
+already gone from the URL anyway.
 
 ## Development
 

@@ -1,0 +1,26 @@
+rules_version = '2';
+
+// Shared elections are encrypted in the browser before upload. The server
+// stores opaque bytes and never sees a key. Anyone may create a share or read
+// one whose id they know (the id is in the share link); nobody may list,
+// change or delete them.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /sealedElections/{id} {
+      allow get: if true;
+      allow list, update, delete: if false;
+      allow create: if request.resource.data.keys().hasOnly(['v', 'iv', 'ciphertext', 'createdAt'])
+        && request.resource.data.v == 1
+        && request.resource.data.iv is bytes
+        && request.resource.data.iv.size() == 12
+        && request.resource.data.ciphertext is bytes
+        && request.resource.data.ciphertext.size() > 16
+        && request.resource.data.ciphertext.size() <= 1000000
+        && request.resource.data.createdAt == request.time;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
