@@ -28,8 +28,12 @@ async function share() {
 }
 
 async function copy() {
-  await navigator.clipboard.writeText(url.value)
-  copied.value = true
+  try {
+    await navigator.clipboard.writeText(url.value)
+    copied.value = true
+  } catch {
+    error.value = 'Could not copy. Select the link and copy it by hand.'
+  }
 }
 
 // A new snapshot is needed after edits; drop the old link from view.

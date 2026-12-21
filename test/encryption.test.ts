@@ -4,6 +4,7 @@ import {
 } from '../app/utils/encryption'
 import { sampleBallots } from '../app/utils/sampleBallots'
 import { scrubShareKeyScript } from '../app/utils/scrubShareKeyScript'
+import { checkPayload, keyFromPastedText } from '../app/composables/useSharedElections'
 
 describe('encryption', () => {
   it('round-trips through an exported key', async () => {
@@ -36,6 +37,16 @@ describe('encryption', () => {
     const ballotsText = sampleBallots(2000, 20)
     const sealed = await sealJson(await generateShareKey(), { ballotsText }, 'id')
     expect(sealed.ciphertext.length).toBeLessThan(ballotsText.length / 2)
+  })
+
+  it('rejects keys of the wrong length before trying them', async () => {
+    const good = await exportShareKey(await generateShareKey())
+    await expect(importShareKey(good.slice(0, -1))).rejects.toThrow(/right length/)
+    await expect(importShareKey(good + 'AA')).rejects.toThrow(/right length/)
+    await expect(importShareKey('')).rejects.toThrow(/right length/)
+    // A 256-bit key would be a valid AES key, but isn't one of ours.
+    await expect(importShareKey(toBase64Url(new Uint8Array(32)))).rejects.toThrow(/right length/)
+    await expect(importShareKey(`  ${good}\n`)).resolves.toBeDefined()
   })
 
   it('base64url round-trips and rejects junk', () => {
@@ -82,5 +93,32 @@ describe('scrubShareKeyScript', () => {
     const { beforeSend } = run('https://x.test/')
     expect(beforeSend('event', { url: '/shared/abc#key=SECRET', referrer: 'https://x.test/shared/abc#key=SECRET', title: 'T' }))
       .toEqual({ url: '/shared/abc', referrer: 'https://x.test/shared/abc', title: 'T' })
+  })
+})
+
+describe('keyFromPastedText', () => {
+  it('takes the key from a full link, a fragment, or a bare key', () => {
+    expect(keyFromPastedText(' https://x.test/shared/abc#key=K_-1 ')).toBe('K_-1')
+    expect(keyFromPastedText('https://x.test/shared/abc#a=1&key=K2&b=3')).toBe('K2')
+    expect(keyFromPastedText('#key=K3')).toBe('K3')
+    expect(keyFromPastedText('K4')).toBe('K4')
+  })
+
+  it('does not throw on malformed escapes', () => {
+    expect(keyFromPastedText('https://x.test/shared/abc#key=%E0%A4%A')).toBe('%E0%A4%A')
+  })
+})
+
+describe('checkPayload', () => {
+  it('accepts a well-formed payload and drops extra fields', () => {
+    expect(checkPayload({ v: 1, name: 'N', ballotsText: 'A,B', extra: 1 } as never)).toEqual({ name: 'N', ballotsText: 'A,B' })
+  })
+
+  it('rejects other versions and malformed payloads', () => {
+    expect(() => checkPayload({ v: 2 as never, name: 'N', ballotsText: '' })).toThrow(/newer version/)
+    expect(() => checkPayload(null)).toThrow(/damaged/)
+    expect(() => checkPayload('x' as never)).toThrow(/damaged/)
+    expect(() => checkPayload({ v: 1, name: 'N', ballotsText: 42 as never })).toThrow(/damaged/)
+    expect(() => checkPayload({ v: 1, ballotsText: '' })).toThrow(/damaged/)
   })
 })

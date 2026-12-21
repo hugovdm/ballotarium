@@ -16,8 +16,20 @@ export default defineConfig({
         test: {
           name: 'unit',
           include: ['test/**/*.test.ts'],
-          exclude: ['test/browser/**'],
+          exclude: ['test/browser/**', 'test/rules/**'],
           environment: 'node',
+        },
+      },
+      {
+        // firestore.rules against the Firestore emulator; run through
+        // `npm run test:rules`, which starts the emulator first.
+        extends: true,
+        test: {
+          name: 'rules',
+          include: ['test/rules/**/*.test.ts'],
+          environment: 'node',
+          testTimeout: 20_000,
+          hookTimeout: 60_000,
         },
       },
       {

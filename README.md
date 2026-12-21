@@ -84,6 +84,7 @@ npm run dev        # http://localhost:3000
 npm test           # all tests: unit (Node) and browser (Chromium)
 npm run test:unit
 npm run test:browser
+npm run test:rules  # firestore.rules on the Firestore emulator (needs Java 21+)
 npm run typecheck
 ```
 

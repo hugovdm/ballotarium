@@ -40,7 +40,11 @@ export async function exportShareKey(key: CryptoKey): Promise<string> {
 }
 
 export async function importShareKey(text: string): Promise<CryptoKey> {
-  const raw = fromBase64Url(text.trim())
+  const t = text.trim()
+  // 16 bytes are 22 base64url characters. Checking the text first also keeps
+  // atob's cryptic errors for impossible lengths away from the user.
+  if (t.length !== Math.ceil((KEY_BITS / 8) * 4 / 3)) throw new Error('This key is not the right length.')
+  const raw = fromBase64Url(t)
   if (raw.length !== KEY_BITS / 8) throw new Error('This key is not the right length.')
   // Not extractable: once read from a link, the key can't be pulled back out.
   return subtle().importKey('raw', buf(raw), 'AES-GCM', false, ['decrypt'])

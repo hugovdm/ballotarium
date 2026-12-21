@@ -49,8 +49,12 @@ onMounted(() => {
 
 async function saveCopy() {
   if (!election.value) return
-  const e = await elections.create(election.value)
-  await navigateTo(`/elections/${e.id}`)
+  try {
+    const e = await elections.create(election.value)
+    await navigateTo(`/elections/${e.id}`)
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e)
+  }
 }
 
 const copied = ref(false)

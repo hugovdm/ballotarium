@@ -47,9 +47,8 @@ export function useSharedElections() {
     async open(id: string, keyText: string): Promise<ElectionInput | null> {
       const sealed = await sealedStore().get(id)
       if (!sealed) return null
-      const payload = await openJson<SharedPayload>(await importShareKey(keyText), sealed, id)
-      if (payload.v !== 1) throw new Error('This link was made by a newer version of Ballotarium.')
-      return { name: payload.name, ballotsText: payload.ballotsText }
+      const payload = await openJson<Partial<SharedPayload> | null>(await importShareKey(keyText), sealed, id)
+      return checkPayload(payload)
     },
 
     /** The key that arrived in this page's link, if any. Taken only once. */
@@ -65,9 +64,29 @@ export function shareUrl(id: string, keyText: string): string {
   return `${location.origin}/shared/${encodeURIComponent(id)}#key=${keyText}`
 }
 
+/**
+ * Checks what came out of decryption before anything uses it. Decrypting
+ * proves the payload was made by someone with the key, not that it's well
+ * formed: whoever shares a link chooses its contents.
+ */
+export function checkPayload(payload: Partial<SharedPayload> | null): ElectionInput {
+  if (typeof payload !== 'object' || payload === null) throw new Error('This shared election is damaged.')
+  if (payload.v !== 1) throw new Error('This link was made by a newer version of Ballotarium.')
+  if (typeof payload.name !== 'string' || typeof payload.ballotsText !== 'string') {
+    throw new Error('This shared election is damaged.')
+  }
+  return { name: payload.name, ballotsText: payload.ballotsText }
+}
+
 /** Accepts a pasted share link or a bare key; returns the key part. */
 export function keyFromPastedText(text: string): string {
   const t = text.trim()
   const m = /[#&]key=([^&\s]*)/.exec(t)
-  return m ? decodeURIComponent(m[1] ?? '') : t
+  if (!m) return t
+  try {
+    return decodeURIComponent(m[1] ?? '')
+  } catch {
+    // Malformed %-escapes: hand back the raw text and let key import reject it.
+    return m[1] ?? ''
+  }
 }
