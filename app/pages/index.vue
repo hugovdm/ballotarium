@@ -44,7 +44,11 @@ async function create() {
 
 async function remove(e: ElectionSummary) {
   if (!confirm(`Delete "${e.name}"? This can't be undone.`)) return
-  await elections.remove(e.id)
+  try {
+    await elections.remove(e.id)
+  } catch (err) {
+    error.value = String(err)
+  }
   await refresh()
 }
 

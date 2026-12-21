@@ -81,6 +81,20 @@ already gone from the URL anyway.
 ```bash
 npm install
 npm run dev        # http://localhost:3000
-npm test           # vitest
+npm test           # all tests: unit (Node) and browser (Chromium)
+npm run test:unit
+npm run test:browser
 npm run typecheck
 ```
+
+Browser tests (`test/browser/*.browser.test.ts`) render components in
+headless Chromium with Vitest browser mode and compare them against reference
+screenshots in `test/browser/__screenshots__`. They use the Chromium that
+matches the pinned `playwright` version (`npx playwright install chromium`)
+and a bundled font, so references made on Linux match CI. After an intended
+visual change, run `npm run test:screenshots:update`, look at the new PNGs,
+and commit them. When a comparison fails, the diff is in `.vitest/attachments`
+(and in the CI run's `screenshot-diffs` artifact).
+
+Ballot names can't contain `,` or `=`. A line that starts with digits and `:`
+is always a count prefix; any other `:` is part of a name.

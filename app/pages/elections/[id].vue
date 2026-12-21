@@ -36,6 +36,7 @@ watch(text, (t) => {
   clearTimeout(timer)
   timer = setTimeout(() => { analysedText.value = t }, 300)
 })
+onBeforeUnmount(() => clearTimeout(timer))
 
 const dirty = computed(() =>
   election.value !== null && (name.value !== election.value.name || text.value !== election.value.ballotsText))

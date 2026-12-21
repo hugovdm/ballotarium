@@ -38,21 +38,33 @@ function newId(): string {
   return globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
 }
 
-export function createIndexedDbElectionRepository(): ElectionRepository {
+export function createIndexedDbElectionRepository(factory?: IDBFactory): ElectionRepository {
   let dbPromise: Promise<IDBDatabase> | null = null
 
   function db(): Promise<IDBDatabase> {
     if (!dbPromise) {
-      if (typeof indexedDB === 'undefined') {
+      const idb = factory ?? globalThis.indexedDB
+      if (!idb) {
         return Promise.reject(new Error('IndexedDB is not available here (server render or private mode?)'))
       }
-      const open = indexedDB.open(DB_NAME, DB_VERSION)
+      const open = idb.open(DB_NAME, DB_VERSION)
       open.onupgradeneeded = () => {
         const d = open.result
         if (!d.objectStoreNames.contains(META)) d.createObjectStore(META, { keyPath: 'id' })
         if (!d.objectStoreNames.contains(BALLOTS)) d.createObjectStore(BALLOTS, { keyPath: 'id' })
       }
-      dbPromise = request(open)
+      dbPromise = request(open).then((d) => {
+        // Another tab is upgrading the schema: let it, and reopen next time.
+        d.onversionchange = () => {
+          d.close()
+          dbPromise = null
+        }
+        return d
+      }, (e) => {
+        // Don't cache a failure (e.g. a blocked open): retry on the next call.
+        dbPromise = null
+        throw e
+      })
     }
     return dbPromise
   }

@@ -20,7 +20,9 @@ const selected = ref<number | null>(null)
 /** Hide edges whose margin is below this share of the voters, in percent. */
 const minMarginPct = ref(0)
 
-watch(() => props.matrix.candidates, () => { selected.value = null })
+// Every edit re-parses into a new candidates array; only drop the selection
+// when the candidates themselves change.
+watch(() => props.matrix.candidates.join('\n'), () => { selected.value = null })
 
 const record = computed(() => pairwiseRecord(props.matrix))
 const edges = computed(() => pairwiseEdges(props.matrix))
