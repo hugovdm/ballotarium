@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
- * Voter and candidate counts, the Condorcet winner, parse problems, and the
- * pairwise graph and matrix for a ballot text. The default slot goes between
- * the summary and the graph.
+ * Voter and candidate counts, the Condorcet winner, parse problems, the
+ * results under each voting method, and the pairwise graph and matrix for a
+ * ballot text. The default slot goes between the summary and the results.
  */
 const props = defineProps<{ ballotsText: string }>()
 
@@ -31,6 +31,10 @@ const winner = computed(() => condorcetWinner(matrix.value))
   <slot />
 
   <template v-if="parsed.candidates.length >= 2">
+    <section>
+      <h2>Results</h2>
+      <VotingResults :parsed="parsed" :matrix="matrix" />
+    </section>
     <section>
       <h2>Pairwise preference graph</h2>
       <PairwiseGraph :matrix="matrix" />
