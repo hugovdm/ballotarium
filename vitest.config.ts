@@ -29,8 +29,10 @@ export default defineConfig({
         plugins: [
           vue(),
           AutoImport({
-            imports: ['vue'],
+            imports: ['vue', 'vue-router'],
             dirs: [`${app}/utils`, `${app}/composables`],
+            // Nuxt also auto-imports inside templates.
+            vueTemplate: true,
             dts: false,
           }),
           Components({ dirs: [`${app}/components`], dts: false }),
