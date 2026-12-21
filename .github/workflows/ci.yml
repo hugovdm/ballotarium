@@ -27,10 +27,19 @@ jobs:
           distribution: temurin
           java-version: 21
       - run: npm run test:rules
+      # Whole journeys in the production build, also on the emulator.
+      - run: npm run test:e2e
       - name: Upload screenshot diffs
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: screenshot-diffs
           path: .vitest/attachments
+          if-no-files-found: ignore
+      - name: Upload end-to-end report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-report
+          path: .playwright/report
           if-no-files-found: ignore

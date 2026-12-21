@@ -25,3 +25,6 @@ logs
 
 # Vitest browser mode: failure screenshots and diffs
 .vitest
+
+# Playwright end-to-end tests: traces and report
+.playwright
