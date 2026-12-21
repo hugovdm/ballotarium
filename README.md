@@ -1,75 +1,38 @@
-# Nuxt Minimal Starter
+# Ballotarium
 
-Look at the [Nuxt documentation](https://nuxt.com/docs/getting-started/introduction) to learn more.
+Save ranked-ballot elections in the browser and look at their pairwise
+preferences, as groundwork for Condorcet methods.
 
-## Setup
+## Ballot format
 
-Make sure to install dependencies:
+One ballot per line, most preferred first:
+
+```
+Alice,Bob,Carol        Alice, then Bob, then Carol
+Bob=Carol,Alice        Bob and Carol tied first, then Alice
+12: Carol,Alice        this ballot cast 12 times
+# comment              ignored, as are blank lines
+```
+
+Candidates a ballot leaves out rank below every candidate on it.
+
+## Layout
+
+- `app/utils/ballots.ts`: parses ballot text.
+- `app/utils/pairwise.ts`: the pairwise matrix (`d[i][j]` = voters ranking i
+  above j), edges, win/loss records, Condorcet winner. Condorcet methods
+  should take a `PairwiseMatrix` as input.
+- `app/data/elections.ts`: the `ElectionRepository` interface.
+  `app/data/indexedDbElections.ts` implements it with IndexedDB.
+- `app/composables/useElections.ts`: the only place that picks the storage
+  implementation. Swap it there to move to Firebase.
+- `app/components/PairwiseGraph.vue`, `PairwiseTable.vue`: the graph and matrix.
+
+## Development
 
 ```bash
-# npm
 npm install
-
-# pnpm
-pnpm install
-
-# yarn
-yarn install
-
-# bun
-bun install
+npm run dev        # http://localhost:3000
+npm test           # vitest
+npm run typecheck
 ```
-
-## Development Server
-
-Start the development server on `http://localhost:3000`:
-
-```bash
-# npm
-npm run dev
-
-# pnpm
-pnpm dev
-
-# yarn
-yarn dev
-
-# bun
-bun run dev
-```
-
-## Production
-
-Build the application for production:
-
-```bash
-# npm
-npm run build
-
-# pnpm
-pnpm build
-
-# yarn
-yarn build
-
-# bun
-bun run build
-```
-
-Locally preview production build:
-
-```bash
-# npm
-npm run preview
-
-# pnpm
-pnpm preview
-
-# yarn
-yarn preview
-
-# bun
-bun run preview
-```
-
-Check out the [deployment documentation](https://nuxt.com/docs/getting-started/deployment) for more information.
