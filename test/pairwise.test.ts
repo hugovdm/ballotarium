@@ -23,6 +23,47 @@ describe('parseBallots', () => {
   })
 })
 
+describe('parseBallots edge cases', () => {
+  it('reads Windows line endings', () => {
+    const p = parseBallots('A,B\r\n2: B,A\r\n')
+    expect(p.ballots).toEqual([
+      { ranking: [[0], [1]], count: 1 },
+      { ranking: [[1], [0]], count: 2 },
+    ])
+    expect(p.issues).toEqual([])
+  })
+
+  it('keeps a colon that is not a count prefix as part of the name', () => {
+    const p = parseBallots('Team: Red,Blue\n3: Team: Red,Blue')
+    expect(p.candidates).toEqual(['Team: Red', 'Blue'])
+    expect(p.voterCount).toBe(4)
+  })
+
+  it('reads = as a tie, so names cannot contain it', () => {
+    const p = parseBallots('A=B=C,D')
+    expect(p.candidates).toEqual(['A', 'B', 'C', 'D'])
+    expect(p.ballots[0]!.ranking).toEqual([[0, 1, 2], [3]])
+  })
+
+  it('reports a count with nothing after it', () => {
+    const p = parseBallots('12:\nA,B')
+    expect(p.issues).toEqual([{ line: 1, message: 'No candidates on this line' }])
+    expect(p.voterCount).toBe(1)
+  })
+
+  it('reports negative, fractional and huge counts instead of reading them as names', () => {
+    const p = parseBallots('-3: A,B\n2.5: A,B\n+2: A\n99999999999999999999: A\nB,A')
+    expect(p.candidates).toEqual(['B', 'A'])
+    expect(p.voterCount).toBe(1)
+    expect(p.issues.map(i => i.line)).toEqual([1, 2, 3, 4])
+  })
+
+  it('ignores a leading byte order mark and surrounding spaces', () => {
+    const p = parseBallots('\uFEFF A , B = C \n')
+    expect(p.candidates).toEqual(['A', 'B', 'C'])
+  })
+})
+
 describe('pairwiseMatrix', () => {
   it('counts unranked candidates as below ranked ones', () => {
     const m = pairwiseMatrix(parseBallots('A,B,C\nB=C,A\n3: C,A'))
