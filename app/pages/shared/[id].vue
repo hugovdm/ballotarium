@@ -4,8 +4,9 @@ import type { ElectionInput } from '~/data/elections'
 /**
  * Opens a shared election. The link's #key=... was already taken out of the
  * address bar before any other script ran (utils/scrubShareKeyScript.ts), so
- * it isn't in history, bookmarks or analytics. If the page is reloaded the
- * key is gone, and the user pastes the link again.
+ * it isn't in history, bookmarks or analytics. The key stays in memory so
+ * people can switch to other elections and back; after a reload or "Lock" it
+ * is gone, and the user pastes the link again.
  */
 const route = useRoute()
 const id = String(route.params.id)
@@ -42,7 +43,7 @@ async function open(key: string) {
 }
 
 onMounted(() => {
-  const key = shared.takeLinkKey(route.path)
+  const key = shared.takeLinkKey(route.path) ?? shared.unlocked.get(id)?.keyText
   if (key) open(key)
   else needsKey.value = true
 })
@@ -55,6 +56,14 @@ async function saveCopy() {
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e)
   }
+}
+
+function lock() {
+  shared.lock(id)
+  keyText = ''
+  pasted.value = ''
+  election.value = null
+  needsKey.value = true
 }
 
 const copied = ref(false)
@@ -90,10 +99,12 @@ useHead(() => ({ title: election.value ? `${election.value.name} · Ballotarium`
       <h1>{{ election.name }}</h1>
       <ElectionResults :ballots-text="election.ballotsText">
         <section>
-          <p class="muted">A read-only snapshot someone shared with you.</p>
+          <p class="muted">A private election: a read-only, encrypted snapshot, unlocked until you lock it or reload the page.
+            A saved copy is not encrypted.</p>
           <div class="row">
             <button type="button" class="primary" @click="saveCopy">Save a copy in this browser</button>
             <button type="button" @click="copyLink">{{ copied ? 'Copied' : 'Copy link' }}</button>
+            <button type="button" @click="lock">Lock</button>
           </div>
         </section>
       </ElectionResults>

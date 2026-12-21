@@ -3,6 +3,15 @@
 Save ranked-ballot elections in the browser and look at their pairwise
 preferences, as groundwork for Condorcet methods.
 
+## Kinds of elections
+
+The switcher in the header moves between all of them:
+
+- **Case studies**: public, bundled with the app (`app/data/caseStudies.ts`).
+- **Saved in this browser**: yours to edit, stored unencrypted in IndexedDB.
+- **Private**: encrypted snapshots, readable only with the key in their link.
+  Unlocked ones stay in the switcher until you lock them or reload the page.
+
 ## Ballot format
 
 One ballot per line, most preferred first:
@@ -48,7 +57,8 @@ with the link can read:
 4. On load, an inline script that runs first in `<head>`
    (`app/utils/scrubShareKeyScript.ts`) takes the key out and calls
    `history.replaceState`, before Nuxt, the router or analytics run. The key
-   then lives only in memory; after a reload the page asks for the link again.
+   then lives only in memory, along with the list of unlocked elections; after
+   a reload the page asks for the link again.
 
 Any script running on the page could still read the key while it is in memory,
 so don't add third-party scripts you don't trust.
@@ -101,7 +111,8 @@ and commit them. When a comparison fails, the diff is in `.vitest/attachments`
 End-to-end tests (`test/e2e/*.spec.ts`) use Playwright Test to drive the
 production build in Chromium, with the Firestore emulator in place of Firebase
 and a stand-in for Umami. They cover saving an election, switching voting
-methods, opening a share link in a second browser, and bad links. The sharing
+methods, switching between public and private elections, opening a share
+link in a second browser, and bad links. The sharing
 test also searches every request both browsers make for the key and the
 ballots. `npm run test:e2e:built` skips the build and tests the last one.
 

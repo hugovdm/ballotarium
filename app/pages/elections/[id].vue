@@ -41,6 +41,13 @@ onBeforeUnmount(() => clearTimeout(timer))
 const dirty = computed(() =>
   election.value !== null && (name.value !== election.value.name || text.value !== election.value.ballotsText))
 
+/** Asks before edits are lost by going to another page or election. */
+function mayLeave() {
+  return !dirty.value || confirm('Leave without saving your changes?')
+}
+onBeforeRouteLeave(mayLeave)
+onBeforeRouteUpdate(to => to.params.id === route.params.id || mayLeave())
+
 async function save() {
   if (!election.value) return
   saving.value = true

@@ -1,3 +1,4 @@
+import { shallowReactive } from 'vue'
 import type { ElectionInput } from '~/data/elections'
 import type { SealedElectionStore } from '~/data/sealedElections'
 import { createFirestoreSealedElectionStore } from '~/data/firestoreSealedElections'
@@ -18,7 +19,21 @@ function sealedStore(): SealedElectionStore {
 /** Keys taken from share links on page load, by path. Memory only. */
 const linkKeys = new Map<string, string>()
 
-/** Called by plugins/shareKey.client.ts after it scrubs the URL. */
+/** A private election whose key this page holds. */
+export interface UnlockedElection {
+  id: string
+  name: string
+  keyText: string
+}
+
+/**
+ * Private elections opened since the page loaded, so people can switch
+ * between them. Memory only, on purpose: nothing about them is written to
+ * the device, and a reload locks them all. Filled only in the browser.
+ */
+const unlocked = shallowReactive(new Map<string, UnlockedElection>())
+
+/** Holds a link's key until its page takes it. */
 export function stashShareKey(path: string, key: string) {
   linkKeys.set(path, key)
 }
@@ -30,6 +45,14 @@ export function stashShareKey(path: string, key: string) {
  */
 export function useSharedElections() {
   return {
+    /** Private elections that can be opened again without their link. */
+    unlocked: unlocked as ReadonlyMap<string, UnlockedElection>,
+
+    /** Forgets a private election's key. */
+    lock(id: string) {
+      unlocked.delete(id)
+    },
+
     /**
      * Encrypts a snapshot of the election under a new random key, uploads
      * the ciphertext, and returns a link with the key in its #fragment.
@@ -43,12 +66,14 @@ export function useSharedElections() {
       return { id, url: shareUrl(id, await exportShareKey(key)) }
     },
 
-    /** Fetches and decrypts a shared election. Null if there is no such id. */
+    /** Fetches, decrypts and unlocks a shared election. Null if there is no such id. */
     async open(id: string, keyText: string): Promise<ElectionInput | null> {
       const sealed = await sealedStore().get(id)
       if (!sealed) return null
       const payload = await openJson<Partial<SharedPayload> | null>(await importShareKey(keyText), sealed, id)
-      return checkPayload(payload)
+      const election = checkPayload(payload)
+      unlocked.set(id, { id, name: election.name, keyText })
+      return election
     },
 
     /** The key that arrived in this page's link, if any. Taken only once. */
@@ -60,8 +85,18 @@ export function useSharedElections() {
   }
 }
 
+export function sharedPath(id: string): string {
+  return `/shared/${encodeURIComponent(id)}`
+}
+
+/** The election id and key in a share link, or null if either is missing. */
+export function parseShareLink(text: string): { id: string, key: string } | null {
+  const m = /\/shared\/([\w-]+)\/?(?:\?[^#\s]*)?#(?:\S*&)?key=[^&\s]+/.exec(text)
+  return m ? { id: m[1]!, key: keyFromPastedText(m[0]) } : null
+}
+
 export function shareUrl(id: string, keyText: string): string {
-  return `${location.origin}/shared/${encodeURIComponent(id)}#key=${keyText}`
+  return `${location.origin}${sharedPath(id)}#key=${keyText}`
 }
 
 /**
