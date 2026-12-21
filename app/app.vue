@@ -3,6 +3,7 @@
     <NuxtRouteAnnouncer />
     <header>
       <NuxtLink to="/" class="brand">Ballotarium</NuxtLink>
+      <ElectionSwitcher />
     </header>
     <main>
       <NuxtPage />

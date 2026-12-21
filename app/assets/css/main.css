@@ -1,7 +1,7 @@
 /* Site-wide styles. Also loaded by the browser component tests (test/browser/setup.ts). */
 *, *::before, *::after { box-sizing: border-box; }
 body { margin: 0; font-family: system-ui, -apple-system, sans-serif; color: #111; background: #fafafa; line-height: 1.4; }
-header { padding: 0.75rem 1rem; background: #1e3a8a; }
+header { display: flex; gap: 1rem; align-items: center; justify-content: space-between; padding: 0.75rem 1rem; background: #1e3a8a; }
 .brand { color: #fff; font-weight: 700; text-decoration: none; font-size: 1.1rem; }
 main { max-width: 1000px; margin: 0 auto; padding: 1rem; }
 section { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 1rem; margin-bottom: 1rem; }
