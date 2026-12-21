@@ -9,7 +9,12 @@
  *   # a comment            ignored, as are blank lines
  *
  * Candidates a ballot leaves out are ranked below every candidate it names,
- * tied with each other. The candidate list is every name that appears on any
+ * tied with each other.
+ *
+ * Names can't contain ',' or '=', and a line that starts with digits and ':'
+ * is always read as a count prefix. Any other ':' is part of the name.
+ * A count prefix must be a whole number; a line with a negative, fractional
+ * or huge count is reported and skipped rather than read as a name. The candidate list is every name that appears on any
  * ballot, in order of first appearance.
  */
 
@@ -33,6 +38,8 @@ export interface ParsedBallots {
 }
 
 const COUNT_PREFIX = /^(\d+)\s*:\s*(.*)$/
+/** Something that was clearly meant as a count but isn't a whole number. */
+const BAD_COUNT_PREFIX = /^[-+]?\d*[.,]?\d+\s*:/
 
 export function parseBallots(text: string): ParsedBallots {
   const candidates: string[] = []
@@ -52,7 +59,14 @@ export function parseBallots(text: string): ParsedBallots {
     if (m) {
       count = Number(m[1])
       line = m[2]!
+      if (!Number.isSafeInteger(count)) {
+        issues.push({ line: lineNo, message: `Count ${m[1]} is too large; line skipped` })
+        return
+      }
       if (count === 0) return
+    } else if (BAD_COUNT_PREFIX.test(line)) {
+      issues.push({ line: lineNo, message: 'The count before ":" must be a whole number of 0 or more; line skipped' })
+      return
     }
 
     const seen = new Set<number>()

@@ -36,6 +36,7 @@ watch(text, (t) => {
   clearTimeout(timer)
   timer = setTimeout(() => { analysedText.value = t }, 300)
 })
+onBeforeUnmount(() => clearTimeout(timer))
 
 const parsed = computed(() => parseBallots(analysedText.value))
 const matrix = computed(() => pairwiseMatrix(parsed.value))
