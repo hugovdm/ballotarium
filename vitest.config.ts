@@ -44,7 +44,9 @@ export default defineConfig({
           browser: {
             enabled: true,
             headless: true,
-            provider: playwright(),
+            // Grayscale text antialiasing and no hinting, so text renders the same on
+            // every Linux machine (CI otherwise used LCD subpixel antialiasing).
+            provider: playwright({ launchOptions: { args: ['--disable-lcd-text', '--font-render-hinting=none'] } }),
             instances: [{ browser: 'chromium', viewport: { width: 1000, height: 1200 } }],
             expect: {
               toMatchScreenshot: {
