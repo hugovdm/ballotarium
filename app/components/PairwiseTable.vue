@@ -29,7 +29,7 @@ function cellClass(i: number, j: number) {
     <table>
       <thead>
         <tr>
-          <th class="corner">Prefer ↓ over →</th>
+          <th class="corner" title="Each cell counts the voters who rank the row candidate above the column candidate">Row over column</th>
           <th v-for="j in order" :key="j" class="col"><span>{{ matrix.candidates[j] }}</span></th>
           <th>W–L–T</th>
         </tr>
