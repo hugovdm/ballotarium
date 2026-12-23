@@ -51,6 +51,11 @@ function cellClass(i: number, j: number) {
 .scroll { overflow-x: auto; }
 table { border-collapse: collapse; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
 th, td { padding: 0.2rem 0.35rem; text-align: right; border: 1px solid #e5e7eb; }
+/* Fixed minimum widths, so column widths don't depend on how each machine
+   measures the digits (and screenshots line up everywhere). */
+td, th.col { min-width: 3rem; }
+th.row, th.corner { min-width: 6rem; }
+.record { min-width: 4.5rem; }
 th.row { text-align: left; position: sticky; left: 0; background: #fff; }
 th.col { vertical-align: bottom; height: 6rem; }
 th.col span { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; }
