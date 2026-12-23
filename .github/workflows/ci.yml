@@ -21,6 +21,9 @@ jobs:
       # compare against references made with the same browser.
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser
+      - name: Print screenshot diffs (temporary, for debugging)
+        if: failure()
+        run: for f in $(find .vitest/attachments -name '*.png'); do echo "BEGIN $f"; base64 -w0 "$f"; echo; echo "END $f"; done
       # firestore.rules against the Firestore emulator, which needs Java.
       - uses: actions/setup-java@v4
         with:
