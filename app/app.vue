@@ -1,6 +1,11 @@
 <template>
-  <div>
+  <div class="app">
     <NuxtRouteAnnouncer />
-    <NuxtWelcome />
+    <header>
+      <NuxtLink to="/" class="brand">Ballotarium</NuxtLink>
+    </header>
+    <main>
+      <NuxtPage />
+    </main>
   </div>
 </template>
