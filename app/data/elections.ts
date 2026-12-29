@@ -6,29 +6,29 @@
  */
 
 export interface ElectionSummary {
-  id: string
-  name: string
-  createdAt: number
-  updatedAt: number
+  id: string;
+  name: string;
+  createdAt: number;
+  updatedAt: number;
   /** Length of the ballot text, in characters. */
-  size: number
+  size: number;
 }
 
 export interface Election extends ElectionSummary {
   /** The raw ballots, one per line. See utils/ballots.ts for the format. */
-  ballotsText: string
+  ballotsText: string;
 }
 
 export interface ElectionInput {
-  name: string
-  ballotsText: string
+  name: string;
+  ballotsText: string;
 }
 
 export interface ElectionRepository {
   /** Every election, newest change first, without ballot text. */
-  list(): Promise<ElectionSummary[]>
-  get(id: string): Promise<Election | null>
-  create(input: ElectionInput): Promise<Election>
-  update(id: string, patch: Partial<ElectionInput>): Promise<Election>
-  remove(id: string): Promise<void>
+  list(): Promise<ElectionSummary[]>;
+  get(id: string): Promise<Election | null>;
+  create(input: ElectionInput): Promise<Election>;
+  update(id: string, patch: Partial<ElectionInput>): Promise<Election>;
+  remove(id: string): Promise<void>;
 }
