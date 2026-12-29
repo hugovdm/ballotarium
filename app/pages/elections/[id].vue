@@ -169,6 +169,10 @@ useHead(() => ({
 
       <template v-if="parsed.candidates.length >= 2">
         <section>
+          <h2>Results</h2>
+          <VotingResults :parsed="parsed" :matrix="matrix" />
+        </section>
+        <section>
           <h2>Pairwise preference graph</h2>
           <PairwiseGraph :matrix="matrix" />
         </section>
