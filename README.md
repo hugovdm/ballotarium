@@ -26,7 +26,10 @@ Candidates a ballot leaves out rank below every candidate on it.
   `app/data/indexedDbElections.ts` implements it with IndexedDB.
 - `app/composables/useElections.ts`: the only place that picks the storage
   implementation. Swap it there to move to Firebase.
-- `app/components/PairwiseGraph.vue`, `PairwiseTable.vue`: the graph and matrix.
+- `app/components/PairwiseGraph.vue`, `PairwiseTable.vue`: the graph and matrix,
+  drawn for up to 100 candidates.
+- `app/utils/graphLayout.ts`: where the graph draws each candidate, for the
+  width it has.
 
 ## Development
 
