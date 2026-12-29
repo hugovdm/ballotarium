@@ -16,6 +16,14 @@ let filled = '';
 const dirty = computed(() => text.value.trim() !== '' && text.value !== sample);
 useUnsavedWarning(dirty);
 
+/** The name last suggested for a sample or a file, not typed. */
+let suggested = '';
+function suggestName(newName: string) {
+  if (name.value && name.value !== suggested) return;
+  suggested = newName;
+  name.value = newName;
+}
+
 /** Puts a sample or a file in the text box, unless that would lose typing. */
 function fill(ballots: string): boolean {
   const typed = text.value.trim() !== '' && text.value !== filled;
@@ -39,7 +47,7 @@ async function onFile(event: Event) {
   try {
     const file = await readBallotsFile(event);
     if (!file || !fill(file.text)) return;
-    if (!name.value) name.value = file.name.replace(/\.[^.]+$/, '');
+    suggestName(file.name.replace(/\.[^.]+$/, ''));
   } catch (e) {
     error.value = String(e);
   }
@@ -49,7 +57,7 @@ function useSample() {
   const ballots = sampleBallots(2000, 20);
   if (!fill(ballots)) return;
   sample = ballots;
-  if (!name.value) name.value = 'Sample: 2000 voters, 20 candidates';
+  suggestName('Sample: 2000 voters, 20 candidates');
 }
 
 async function create() {
