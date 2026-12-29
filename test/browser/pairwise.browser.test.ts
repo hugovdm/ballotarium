@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-vue';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import PairwiseGraph from '~/components/PairwiseGraph.vue';
 import PairwiseTable from '~/components/PairwiseTable.vue';
 import { parseBallots } from '~/utils/ballots';
@@ -61,6 +61,75 @@ describe('PairwiseGraph', () => {
     await expect
       .element(screen.container.firstElementChild!)
       .toMatchScreenshot('graph-large');
+  });
+});
+
+describe('PairwiseGraph on a phone', () => {
+  beforeEach(() => page.viewport(360, 800));
+  afterEach(() => page.viewport(1000, 1200));
+
+  it('keeps 20 candidates readable', async () => {
+    const screen = await render(PairwiseGraph, { props: { matrix: large } });
+    await fontsLoaded();
+    await expect
+      .element(screen.container.firstElementChild!)
+      .toMatchScreenshot('graph-phone');
+  });
+
+  it('shortens long names, and shows the full one when selected', async () => {
+    const full = 'Alexandria Montgomery-Fitzgerald';
+    const screen = await render(PairwiseGraph, {
+      props: {
+        matrix: pairwiseMatrix(
+          parseBallots(
+            `Bartholomew van der Westhuizen,${full},Christina Papadopoulos-Jones,Fitzwilliam Darcy,Evangeline Rutherford-Smith`,
+          ),
+        ),
+      },
+    });
+    await fontsLoaded();
+    await expect
+      .element(screen.container.firstElementChild!)
+      .toMatchScreenshot('graph-phone-long-names');
+    await screen.getByText(/^Alexandria.*…$/).click();
+    await expect
+      .element(screen.getByText(new RegExp(`Showing ${full}`)))
+      .toBeVisible();
+  });
+});
+
+describe('PairwiseGraph interaction', () => {
+  it('selects a candidate with the keyboard', async () => {
+    const screen = await render(PairwiseGraph, {
+      props: { matrix: tennessee },
+    });
+    const node = screen.getByRole('button', { name: /^Nashville/ });
+    (node.element() as SVGElement).focus();
+    await userEvent.keyboard('{Enter}');
+    await expect.element(node).toHaveAttribute('aria-pressed', 'true');
+    await expect
+      .element(screen.getByText(/beats Memphis, 58 to 42/))
+      .toBeVisible();
+    await userEvent.keyboard(' ');
+    await expect.element(node).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('hides margins as a share of all voters, ties included', async () => {
+    const screen = await render(PairwiseGraph, {
+      props: { matrix: pairwiseMatrix(parseBallots('9: A=B\n1: A,B')) },
+    });
+    const arrows = () => screen.container.querySelectorAll('polyline').length;
+    await screen.getByRole('slider').fill('10');
+    expect(arrows()).toBe(1);
+    await screen.getByRole('slider').fill('11');
+    await expect.poll(arrows).toBe(0);
+  });
+
+  it('says when every pair is tied', async () => {
+    const screen = await render(PairwiseGraph, {
+      props: { matrix: pairwiseMatrix(parseBallots('A,B\nB,A')) },
+    });
+    await expect.element(screen.getByText(/every pair is tied/)).toBeVisible();
   });
 });
 
