@@ -37,11 +37,9 @@ export async function shareElection(page: Page) {
 }
 
 export function sectionOf(page: Page, heading: string) {
-  return page
-    .locator('section')
-    .filter({
-      has: page.getByRole('heading', { level: 2, name: heading, exact: true }),
-    });
+  return page.locator('section').filter({
+    has: page.getByRole('heading', { level: 2, name: heading, exact: true }),
+  });
 }
 
 /** The text of everything computed from the ballots, to compare between pages. */
