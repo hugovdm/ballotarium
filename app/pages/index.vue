@@ -4,6 +4,7 @@ import type { ElectionSummary } from '~/data/elections';
 const elections = useElections();
 const list = ref<ElectionSummary[] | null>(null);
 const error = ref('');
+const loadFailed = ref(false);
 
 const name = ref('');
 const text = ref('');
@@ -37,6 +38,7 @@ async function refresh() {
   try {
     list.value = await elections.list();
   } catch (e) {
+    loadFailed.value = true;
     error.value = String(e);
   }
 }
@@ -101,7 +103,9 @@ function formatSize(chars: number) {
 
     <section>
       <h2>Saved in this browser</h2>
-      <p v-if="list === null" class="muted">Loading…</p>
+      <p v-if="list === null" class="muted">
+        {{ loadFailed ? "Couldn't load your elections." : 'Loading…' }}
+      </p>
       <p v-else-if="list.length === 0" class="muted">
         No elections yet. Add one below.
       </p>
