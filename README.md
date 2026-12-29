@@ -38,6 +38,15 @@ yarn dev
 bun run dev
 ```
 
+## Linting and formatting
+
+Prettier formats the code (semicolons, single quotes) and ESLint checks it for problems. CI runs both.
+
+```bash
+npm run format    # reformat everything
+npm run lint:fix  # lint, fixing what can be fixed
+```
+
 ## Production
 
 Build the application for production:
