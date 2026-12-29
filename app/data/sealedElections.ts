@@ -1,4 +1,4 @@
-import type { Sealed } from '~/utils/encryption'
+import type { Sealed } from '~/utils/encryption';
 
 /**
  * Storage contract for shared elections. The store only ever holds encrypted
@@ -8,7 +8,7 @@ import type { Sealed } from '~/utils/encryption'
  */
 export interface SealedElectionStore {
   /** A fresh id, known before upload so it can be bound into the encryption. */
-  newId(): Promise<string>
-  put(id: string, sealed: Sealed): Promise<void>
-  get(id: string): Promise<Sealed | null>
+  newId(): Promise<string>;
+  put(id: string, sealed: Sealed): Promise<void>;
+  get(id: string): Promise<Sealed | null>;
 }

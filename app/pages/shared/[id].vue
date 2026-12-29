@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ElectionInput } from '~/data/elections'
+import type { ElectionInput } from '~/data/elections';
 
 /**
  * Opens a shared election. The link's #key=... was already taken out of the
@@ -7,63 +7,67 @@ import type { ElectionInput } from '~/data/elections'
  * it isn't in history, bookmarks or analytics. If the page is reloaded the
  * key is gone, and the user pastes the link again.
  */
-const route = useRoute()
-const id = String(route.params.id)
-const shared = useSharedElections()
-const elections = useElections()
+const route = useRoute();
+const id = String(route.params.id);
+const shared = useSharedElections();
+const elections = useElections();
 
-const election = ref<ElectionInput | null>(null)
-const needsKey = ref(false)
-const notFound = ref(false)
-const error = ref('')
-const busy = ref(false)
-const pasted = ref('')
+const election = ref<ElectionInput | null>(null);
+const needsKey = ref(false);
+const notFound = ref(false);
+const error = ref('');
+const busy = ref(false);
+const pasted = ref('');
 /** Kept only to rebuild the link for copying; never stored. */
-let keyText = ''
+let keyText = '';
 
 async function open(key: string) {
-  busy.value = true
-  error.value = ''
+  busy.value = true;
+  error.value = '';
   try {
-    const e = await shared.open(id, key)
+    const e = await shared.open(id, key);
     if (!e) {
-      notFound.value = true
-      return
+      notFound.value = true;
+      return;
     }
-    keyText = key
-    election.value = e
-    needsKey.value = false
+    keyText = key;
+    election.value = e;
+    needsKey.value = false;
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e)
-    needsKey.value = true
+    error.value = e instanceof Error ? e.message : String(e);
+    needsKey.value = true;
   } finally {
-    busy.value = false
+    busy.value = false;
   }
 }
 
 onMounted(() => {
-  const key = shared.takeLinkKey(route.path)
-  if (key) open(key)
-  else needsKey.value = true
-})
+  const key = shared.takeLinkKey(route.path);
+  if (key) open(key);
+  else needsKey.value = true;
+});
 
 async function saveCopy() {
-  if (!election.value) return
+  if (!election.value) return;
   try {
-    const e = await elections.create(election.value)
-    await navigateTo(`/elections/${e.id}`)
+    const e = await elections.create(election.value);
+    await navigateTo(`/elections/${e.id}`);
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e)
+    error.value = e instanceof Error ? e.message : String(e);
   }
 }
 
-const copied = ref(false)
+const copied = ref(false);
 async function copyLink() {
-  await navigator.clipboard.writeText(shareUrl(id, keyText))
-  copied.value = true
+  await navigator.clipboard.writeText(shareUrl(id, keyText));
+  copied.value = true;
 }
 
-useHead(() => ({ title: election.value ? `${election.value.name} · Ballotarium` : 'Shared election · Ballotarium' }))
+useHead(() => ({
+  title: election.value
+    ? `${election.value.name} · Ballotarium`
+    : 'Shared election · Ballotarium',
+}));
 </script>
 
 <template>
@@ -75,12 +79,24 @@ useHead(() => ({ title: election.value ? `${election.value.name} · Ballotarium`
     <section v-else-if="needsKey">
       <h2>Paste the share link</h2>
       <p class="muted">
-        This election is encrypted. Paste the full link you were sent (or just its key) to open it.
-        The key stays in this browser.
+        This election is encrypted. Paste the full link you were sent (or just
+        its key) to open it. The key stays in this browser.
       </p>
       <form class="row" @submit.prevent="open(keyFromPastedText(pasted))">
-        <input v-model="pasted" type="text" autocomplete="off" spellcheck="false" placeholder="https://…#key=…">
-        <button type="submit" class="primary" :disabled="busy || !pasted.trim()">Open</button>
+        <input
+          v-model="pasted"
+          type="text"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="https://…#key=…"
+        />
+        <button
+          type="submit"
+          class="primary"
+          :disabled="busy || !pasted.trim()"
+        >
+          Open
+        </button>
       </form>
     </section>
 
@@ -92,8 +108,12 @@ useHead(() => ({ title: election.value ? `${election.value.name} · Ballotarium`
         <section>
           <p class="muted">A read-only snapshot someone shared with you.</p>
           <div class="row">
-            <button type="button" class="primary" @click="saveCopy">Save a copy in this browser</button>
-            <button type="button" @click="copyLink">{{ copied ? 'Copied' : 'Copy link' }}</button>
+            <button type="button" class="primary" @click="saveCopy">
+              Save a copy in this browser
+            </button>
+            <button type="button" @click="copyLink">
+              {{ copied ? 'Copied' : 'Copy link' }}
+            </button>
           </div>
         </section>
       </ElectionResults>
@@ -102,5 +122,7 @@ useHead(() => ({ title: election.value ? `${election.value.name} · Ballotarium`
 </template>
 
 <style scoped>
-form input { flex: 1 1 16rem; }
+form input {
+  flex: 1 1 16rem;
+}
 </style>

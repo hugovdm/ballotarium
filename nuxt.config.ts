@@ -1,7 +1,8 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
-import { scrubShareKeyScript } from './app/utils/scrubShareKeyScript'
+import { scrubShareKeyScript } from './app/utils/scrubShareKeyScript';
 
 export default defineNuxtConfig({
+  modules: ['@nuxt/eslint'],
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
   css: ['~/assets/css/main.css'],
@@ -11,7 +12,11 @@ export default defineNuxtConfig({
       script: [
         // Must run before any other script, analytics included: it takes the
         // decryption key out of the address bar. See scrubShareKeyScript.ts.
-        { innerHTML: scrubShareKeyScript, tagPosition: 'head', tagPriority: -100 },
+        {
+          innerHTML: scrubShareKeyScript,
+          tagPosition: 'head',
+          tagPriority: -100,
+        },
       ],
     },
   },
@@ -39,4 +44,4 @@ export default defineNuxtConfig({
       },
     },
   },
-})
+});

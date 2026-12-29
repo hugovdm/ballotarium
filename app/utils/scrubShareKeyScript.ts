@@ -33,4 +33,4 @@ export const scrubShareKeyScript = `(function () {
   Object.defineProperty(window, '__ballotariumShareKey', { value: key, configurable: true, enumerable: false });
   var rest = hash.replace(KEY_RE, '').replace(/^&/, '');
   history.replaceState(history.state, '', location.pathname + location.search + (rest ? '#' + rest : ''));
-})();`
+})();`;
