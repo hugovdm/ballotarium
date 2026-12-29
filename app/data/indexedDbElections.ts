@@ -31,10 +31,13 @@ function request<T>(req: IDBRequest<T>): Promise<T> {
   });
 }
 
+/**
+ * Settles when the transaction does. A failed request aborts its transaction,
+ * and only then is `tx.error` set, so listen for `abort` and not for `error`.
+ */
 function done(tx: IDBTransaction): Promise<void> {
   return new Promise((resolve, reject) => {
     tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
     tx.onabort = () => reject(tx.error ?? new Error('Transaction aborted'));
   });
 }
@@ -76,10 +79,14 @@ export function createIndexedDbElectionRepository(
             d.close();
             dbPromise = null;
           };
+          // The browser closed it, e.g. because the site's data was cleared.
+          d.onclose = () => {
+            dbPromise = null;
+          };
           return d;
         },
         (e) => {
-          // Don't cache a failure (e.g. a blocked open): retry on the next call.
+          // Don't cache a failure (e.g. a full disk): retry on the next call.
           dbPromise = null;
           throw e;
         },
@@ -88,8 +95,11 @@ export function createIndexedDbElectionRepository(
     return dbPromise;
   }
 
-  async function get(id: string): Promise<Election | null> {
-    const tx = (await db()).transaction([META, BALLOTS], 'readonly');
+  /** Reads one election inside `tx`, which must cover both stores. */
+  async function read(
+    tx: IDBTransaction,
+    id: string,
+  ): Promise<Election | null> {
     const [meta, ballots] = await Promise.all([
       request<ElectionSummary | undefined>(tx.objectStore(META).get(id)),
       request<BallotsRecord | undefined>(tx.objectStore(BALLOTS).get(id)),
@@ -98,9 +108,9 @@ export function createIndexedDbElectionRepository(
     return { ...meta, ballotsText: ballots?.text ?? '' };
   }
 
-  async function put(election: Election): Promise<void> {
+  /** Writes one election inside `tx`, and waits for `tx` to finish. */
+  async function write(tx: IDBTransaction, election: Election): Promise<void> {
     const { ballotsText, ...meta } = election;
-    const tx = (await db()).transaction([META, BALLOTS], 'readwrite');
     tx.objectStore(META).put(meta);
     tx.objectStore(BALLOTS).put({
       id: election.id,
@@ -118,7 +128,9 @@ export function createIndexedDbElectionRepository(
       return all.sort((a, b) => b.updatedAt - a.updatedAt);
     },
 
-    get,
+    async get(id) {
+      return read((await db()).transaction([META, BALLOTS], 'readonly'), id);
+    },
 
     async create(input: ElectionInput) {
       const now = Date.now();
@@ -130,16 +142,23 @@ export function createIndexedDbElectionRepository(
         createdAt: now,
         updatedAt: now,
       };
-      await put(election);
+      await write(
+        (await db()).transaction([META, BALLOTS], 'readwrite'),
+        election,
+      );
       return election;
     },
 
     async update(id, patch) {
-      const current = await get(id);
+      // Read and write in one transaction, so that a change or a delete from
+      // another tab can't land in between. Await nothing but `tx`'s own
+      // requests here, or the browser commits it early.
+      const tx = (await db()).transaction([META, BALLOTS], 'readwrite');
+      const current = await read(tx, id);
       if (!current) throw new Error(`No election with id ${id}`);
       const next: Election = { ...current, ...patch, updatedAt: Date.now() };
       next.size = next.ballotsText.length;
-      await put(next);
+      await write(tx, next);
       return next;
     },
 
