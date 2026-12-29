@@ -56,6 +56,62 @@ export function fitText(text: string, maxWidth: number): string {
   return chars.join('').trimEnd() + '…';
 }
 
+/** Cuts out the middle, so that the part from `start` on stays visible. */
+function cutMiddle(chars: string[], start: number, maxWidth: number): string {
+  const end = '…' + chars.slice(start).join('');
+  let head = '';
+  for (const char of chars.slice(0, start)) {
+    if (textWidth(head + char + end) > maxWidth) break;
+    head += char;
+  }
+  return head.trimEnd() + fitText(end, maxWidth);
+}
+
+/**
+ * The names, shortened to fit `maxWidth`. Names that would look the same when
+ * cut at the end ('Candidate 1' and 'Candidate 2' as 'Candidat…') are cut in
+ * the middle instead, to show where they differ ('Candid…1').
+ */
+export function shortenNames(names: string[], maxWidth: number): string[] {
+  const labels = names.map((name) => fitText(name, maxWidth));
+  const chars = names.map((name) => Array.from(name));
+
+  /** Tells apart names that share a label, as far as there is space. */
+  function separate(group: number[]) {
+    const first = chars[group[0]!]!;
+    let difference = 0;
+    while (
+      difference < first.length &&
+      group.every((i) => chars[i]![difference] === first[difference])
+    )
+      difference++;
+    let word = difference;
+    while (word > 0 && !/[\s-]/.test(first[word - 1]!)) word--;
+
+    // Rather show the whole word that differs than only the end of it.
+    for (const start of [word, difference]) {
+      for (const i of group) labels[i] = cutMiddle(chars[i]!, start, maxWidth);
+      const sets = sameLabel(group);
+      if (sets.length === 1) continue;
+      for (const set of sets) if (set.length > 1) separate(set);
+      return;
+    }
+  }
+  function sameLabel(group: number[]): number[][] {
+    const sets = new Map<string, number[]>();
+    for (const i of group) {
+      const set = sets.get(labels[i]!);
+      if (set) set.push(i);
+      else sets.set(labels[i]!, [i]);
+    }
+    return [...sets.values()];
+  }
+
+  for (const set of sameLabel(names.map((_, i) => i)))
+    if (set.length > 1) separate(set);
+  return labels;
+}
+
 export function graphLayout(names: string[], available: number): GraphLayout {
   const width = Math.max(MIN_WIDTH, Math.floor(available));
   const small = width < 600;
@@ -64,7 +120,7 @@ export function graphLayout(names: string[], available: number): GraphLayout {
   const gap = nodeRadius + 6;
 
   const maxLabel = (width * (small ? 0.24 : 0.27)) / fontSize;
-  const labels = names.map((name) => fitText(name, maxLabel));
+  const labels = shortenNames(names, maxLabel);
   const labelSpace = Math.max(0, ...labels.map(textWidth)) * fontSize;
 
   const rx = Math.min(MAX_RADIUS, width / 2 - gap - labelSpace);

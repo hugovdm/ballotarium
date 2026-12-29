@@ -4,6 +4,9 @@ import type { ElectionSummary } from '~/data/elections';
 const elections = useElections();
 const list = ref<ElectionSummary[] | null>(null);
 const error = ref('');
+/** About the file that was loaded. */
+const notice = ref('');
+const loadFailed = ref(false);
 
 const name = ref('');
 const text = ref('');
@@ -11,13 +14,34 @@ const busy = ref(false);
 
 /** The sample as generated: no need to ask before dropping that. */
 let sample = '';
+/** What the sample button or a file last put in the text box. */
+let filled = '';
 const dirty = computed(() => text.value.trim() !== '' && text.value !== sample);
 useUnsavedWarning(dirty);
+
+/** The name last suggested for a sample or a file, not typed. */
+let suggested = '';
+function suggestName(newName: string) {
+  if (name.value && name.value !== suggested) return;
+  suggested = newName;
+  name.value = newName;
+}
+
+/** Puts a sample or a file in the text box, unless that would lose typing. */
+function fill(ballots: string): boolean {
+  const typed = text.value.trim() !== '' && text.value !== filled;
+  if (typed && !confirm('Replace the ballots you entered?')) return false;
+  filled = ballots;
+  notice.value = '';
+  text.value = ballots;
+  return true;
+}
 
 async function refresh() {
   try {
     list.value = await elections.list();
   } catch (e) {
+    loadFailed.value = true;
     error.value = String(e);
   }
 }
@@ -27,18 +51,19 @@ async function onFile(event: Event) {
   error.value = '';
   try {
     const file = await readBallotsFile(event);
-    if (!file) return;
-    text.value = file.text;
-    if (!name.value) name.value = file.name.replace(/\.[^.]+$/, '');
+    if (!file || !fill(file.text)) return;
+    notice.value = file.notice;
+    suggestName(file.name.replace(/\.[^.]+$/, ''));
   } catch (e) {
     error.value = String(e);
   }
 }
 
 function useSample() {
-  sample = sampleBallots(2000, 20);
-  text.value = sample;
-  if (!name.value) name.value = 'Sample: 2000 voters, 20 candidates';
+  const ballots = sampleBallots(2000, 20);
+  if (!fill(ballots)) return;
+  sample = ballots;
+  suggestName('Sample: 2000 voters, 20 candidates');
 }
 
 async function create() {
@@ -82,7 +107,9 @@ function formatSize(chars: number) {
 
     <section>
       <h2>Saved in this browser</h2>
-      <p v-if="list === null" class="muted">Loading…</p>
+      <p v-if="list === null" class="muted">
+        {{ loadFailed ? "Couldn't load your elections." : 'Loading…' }}
+      </p>
       <p v-else-if="list.length === 0" class="muted">
         No elections yet. Add one below.
       </p>
@@ -111,6 +138,7 @@ function formatSize(chars: number) {
             placeholder="One ballot per line, most preferred first:&#10;Alice,Bob,Carol&#10;Bob=Carol,Alice&#10;12: Carol,Alice"
           />
         </p>
+        <p v-if="notice" class="muted">{{ notice }}</p>
         <div class="row">
           <label class="button">
             Load a file…

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { fitText, graphLayout, textWidth } from '../app/utils/graphLayout';
+import {
+  fitText,
+  graphLayout,
+  shortenNames,
+  textWidth,
+} from '../app/utils/graphLayout';
 
 const names = (n: number) => Array.from({ length: n }, (_, i) => `Name ${i}`);
 
@@ -24,6 +29,31 @@ describe('fitText', () => {
     expect(fitText('🗳️🗳️🗳️🗳️🗳️🗳️', 3)).not.toMatch(
       /[\uD800-\uDBFF](?![\uDC00-\uDFFF])/,
     );
+  });
+});
+
+describe('shortenNames', () => {
+  it('keeps names that fit, and cuts others at the end', () => {
+    expect(shortenNames(['Ada', long[0]!], 6)).toEqual(['Ada', 'Alexandri…']);
+  });
+
+  it.each([
+    [names(12).map((n) => n.replace('Name', 'Candidate'))],
+    [['Proposal North', 'Proposal South', 'Proposal East', 'Proposal West']],
+    [['Plan North one', 'Plan North two', 'Plan South']],
+    [['Alexandrina', 'Alexandria', 'Alexandrine', 'Alexandra', 'Alexandr']],
+    [['Maria Fernandez-Gonzalez', 'Maria Fernandez-Gonzaga', 'Maria Lopez']],
+  ])('keeps similar names apart: %j', (list) => {
+    const labels = shortenNames(list, 5);
+    expect(new Set(labels).size).toBe(list.length);
+    for (const label of labels) expect(textWidth(label)).toBeLessThanOrEqual(5);
+  });
+
+  it('shows the word that differs', () => {
+    expect(shortenNames(['Candidate 1', 'Candidate 12'], 5.4)).toEqual([
+      'Candid…1',
+      'Candi…12',
+    ]);
   });
 });
 

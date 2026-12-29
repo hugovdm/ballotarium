@@ -7,6 +7,8 @@ const elections = useElections();
 const election = ref<Election | null>(null);
 const notFound = ref(false);
 const error = ref('');
+/** About the file that was loaded. */
+const notice = ref('');
 
 const name = ref('');
 const text = ref('');
@@ -127,6 +129,7 @@ async function save() {
 
 function revert() {
   if (!election.value) return;
+  notice.value = '';
   name.value = election.value.name;
   text.value = election.value.ballotsText;
 }
@@ -135,7 +138,9 @@ async function onFile(event: Event) {
   error.value = '';
   try {
     const file = await readBallotsFile(event);
-    if (file) text.value = file.text;
+    if (!file) return;
+    text.value = file.text;
+    notice.value = file.notice;
   } catch (e) {
     error.value = String(e);
   }
@@ -160,10 +165,15 @@ useHead(() => ({
 
       <section>
         <div class="row">
-          <strong>{{ parsed.voterCount }}</strong> voters ·
-          <strong>{{ parsed.candidates.length }}</strong> candidates ·
-          <span v-if="parsed.candidates.length < 2" class="muted"
+          <strong>{{ parsed.voterCount }}</strong>
+          {{ parsed.voterCount === 1 ? 'voter' : 'voters' }} ·
+          <strong>{{ parsed.candidates.length }}</strong>
+          {{ parsed.candidates.length === 1 ? 'candidate' : 'candidates' }} ·
+          <span v-if="parsed.candidates.length === 0" class="muted"
             >add ballots to see results</span
+          >
+          <span v-else-if="parsed.candidates.length === 1" class="muted"
+            >nobody to compare {{ parsed.candidates[0] }} with</span
           >
           <span v-else-if="tooMany" class="error">too many to compare</span>
           <span v-else-if="outcome?.winner"
@@ -212,6 +222,7 @@ useHead(() => ({
             <input v-model="name" type="text" placeholder="Election name" />
           </p>
           <p><textarea v-model="text" rows="12" spellcheck="false" /></p>
+          <p v-if="notice" class="muted">{{ notice }}</p>
           <p class="muted">
             One ballot per line, most preferred first, separated by commas. Use
             = for ties (<code>Bob=Carol,Alice</code>) and a count prefix for
