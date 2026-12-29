@@ -20,85 +20,95 @@
 
 /** One ballot: groups of tied candidates (by index), most preferred first. */
 export interface Ballot {
-  ranking: number[][]
-  count: number
+  ranking: number[][];
+  count: number;
 }
 
 export interface BallotIssue {
-  line: number
-  message: string
+  line: number;
+  message: string;
 }
 
 export interface ParsedBallots {
-  candidates: string[]
-  ballots: Ballot[]
+  candidates: string[];
+  ballots: Ballot[];
   /** Total voters, the sum of every ballot's count. */
-  voterCount: number
-  issues: BallotIssue[]
+  voterCount: number;
+  issues: BallotIssue[];
 }
 
-const COUNT_PREFIX = /^(\d+)\s*:\s*(.*)$/
+const COUNT_PREFIX = /^(\d+)\s*:\s*(.*)$/;
 /** Something that was clearly meant as a count but isn't a whole number. */
-const BAD_COUNT_PREFIX = /^[-+]?\d*[.,]?\d+\s*:/
+const BAD_COUNT_PREFIX = /^[-+]?\d*[.,]?\d+\s*:/;
 
 export function parseBallots(text: string): ParsedBallots {
-  const candidates: string[] = []
-  const indexOf = new Map<string, number>()
-  const ballots: Ballot[] = []
-  const issues: BallotIssue[] = []
-  let voterCount = 0
+  const candidates: string[] = [];
+  const indexOf = new Map<string, number>();
+  const ballots: Ballot[] = [];
+  const issues: BallotIssue[] = [];
+  let voterCount = 0;
 
-  const lines = text.split(/\r?\n/)
+  const lines = text.split(/\r?\n/);
   lines.forEach((raw, i) => {
-    const lineNo = i + 1
-    let line = raw.trim()
-    if (line === '' || line.startsWith('#')) return
+    const lineNo = i + 1;
+    let line = raw.trim();
+    if (line === '' || line.startsWith('#')) return;
 
-    let count = 1
-    const m = COUNT_PREFIX.exec(line)
+    let count = 1;
+    const m = COUNT_PREFIX.exec(line);
     if (m) {
-      count = Number(m[1])
-      line = m[2]!
+      count = Number(m[1]);
+      line = m[2]!;
       if (!Number.isSafeInteger(count)) {
-        issues.push({ line: lineNo, message: `Count ${m[1]} is too large; line skipped` })
-        return
+        issues.push({
+          line: lineNo,
+          message: `Count ${m[1]} is too large; line skipped`,
+        });
+        return;
       }
-      if (count === 0) return
+      if (count === 0) return;
     } else if (BAD_COUNT_PREFIX.test(line)) {
-      issues.push({ line: lineNo, message: 'The count before ":" must be a whole number of 0 or more; line skipped' })
-      return
+      issues.push({
+        line: lineNo,
+        message:
+          'The count before ":" must be a whole number of 0 or more; line skipped',
+      });
+      return;
     }
 
-    const seen = new Set<number>()
-    const ranking: number[][] = []
+    const seen = new Set<number>();
+    const ranking: number[][] = [];
     for (const item of line.split(',')) {
-      const group: number[] = []
+      const group: number[] = [];
       for (const rawName of item.split('=')) {
-        const name = rawName.trim()
-        if (name === '') continue
-        let idx = indexOf.get(name)
+        const name = rawName.trim();
+        if (name === '') continue;
+        let idx = indexOf.get(name);
         if (idx === undefined) {
-          idx = candidates.length
-          candidates.push(name)
-          indexOf.set(name, idx)
+          idx = candidates.length;
+          candidates.push(name);
+          indexOf.set(name, idx);
         }
         if (seen.has(idx)) {
-          issues.push({ line: lineNo, message: `"${name}" is ranked more than once; later mentions ignored` })
-          continue
+          issues.push({
+            line: lineNo,
+            message: `"${name}" is ranked more than once; later mentions ignored`,
+          });
+          continue;
         }
-        seen.add(idx)
-        group.push(idx)
+        seen.add(idx);
+        group.push(idx);
       }
-      if (group.length > 0) ranking.push(group)
+      if (group.length > 0) ranking.push(group);
     }
 
     if (ranking.length === 0) {
-      issues.push({ line: lineNo, message: 'No candidates on this line' })
-      return
+      issues.push({ line: lineNo, message: 'No candidates on this line' });
+      return;
     }
-    ballots.push({ ranking, count })
-    voterCount += count
-  })
+    ballots.push({ ranking, count });
+    voterCount += count;
+  });
 
-  return { candidates, ballots, voterCount, issues }
+  return { candidates, ballots, voterCount, issues };
 }

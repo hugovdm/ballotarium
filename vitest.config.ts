@@ -1,11 +1,11 @@
-import { fileURLToPath } from 'node:url'
-import vue from '@vitejs/plugin-vue'
-import { playwright } from '@vitest/browser-playwright'
-import AutoImport from 'unplugin-auto-import/vite'
-import Components from 'unplugin-vue-components/vite'
-import { defineConfig } from 'vitest/config'
+import { fileURLToPath } from 'node:url';
+import vue from '@vitejs/plugin-vue';
+import { playwright } from '@vitest/browser-playwright';
+import AutoImport from 'unplugin-auto-import/vite';
+import Components from 'unplugin-vue-components/vite';
+import { defineConfig } from 'vitest/config';
 
-const app = fileURLToPath(new URL('./app', import.meta.url))
+const app = fileURLToPath(new URL('./app', import.meta.url));
 
 export default defineConfig({
   resolve: { alias: { '~': app, '@': app } },
@@ -58,13 +58,22 @@ export default defineConfig({
             headless: true,
             // Grayscale text antialiasing and no hinting, so text renders the same on
             // every Linux machine (CI otherwise used LCD subpixel antialiasing).
-            provider: playwright({ launchOptions: { args: ['--disable-lcd-text', '--font-render-hinting=none'] } }),
-            instances: [{ browser: 'chromium', viewport: { width: 1000, height: 1200 } }],
+            provider: playwright({
+              launchOptions: {
+                args: ['--disable-lcd-text', '--font-render-hinting=none'],
+              },
+            }),
+            instances: [
+              { browser: 'chromium', viewport: { width: 1000, height: 1200 } },
+            ],
             expect: {
               toMatchScreenshot: {
                 comparatorName: 'pixelmatch',
                 // Tolerate anti-aliasing noise between machines, not layout changes.
-                comparatorOptions: { threshold: 0.2, allowedMismatchedPixelRatio: 0.01 },
+                comparatorOptions: {
+                  threshold: 0.2,
+                  allowedMismatchedPixelRatio: 0.01,
+                },
               },
             },
           },
@@ -72,4 +81,4 @@ export default defineConfig({
       },
     ],
   },
-})
+});
