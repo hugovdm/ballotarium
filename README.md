@@ -85,6 +85,7 @@ npm test           # all tests: unit (Node) and browser (Chromium)
 npm run test:unit
 npm run test:browser
 npm run test:rules  # firestore.rules on the Firestore emulator (needs Java 21+)
+npm run test:e2e    # builds the app, then whole journeys in Chromium (needs Java 21+)
 npm run typecheck
 ```
 
@@ -96,6 +97,13 @@ and a bundled font, so references made on Linux match CI. After an intended
 visual change, run `npm run test:screenshots:update`, look at the new PNGs,
 and commit them. When a comparison fails, the diff is in `.vitest/attachments`
 (and in the CI run's `screenshot-diffs` artifact).
+
+End-to-end tests (`test/e2e/*.spec.ts`) use Playwright Test to drive the
+production build in Chromium, with the Firestore emulator in place of Firebase
+and a stand-in for Umami. They cover saving an election, switching voting
+methods, opening a share link in a second browser, and bad links. The sharing
+test also searches every request both browsers make for the key and the
+ballots. `npm run test:e2e:built` skips the build and tests the last one.
 
 Ballot names can't contain `,` or `=`. A line that starts with digits and `:`
 is always a count prefix; any other `:` is part of a name.
