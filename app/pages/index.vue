@@ -4,6 +4,8 @@ import type { ElectionSummary } from '~/data/elections';
 const elections = useElections();
 const list = ref<ElectionSummary[] | null>(null);
 const error = ref('');
+/** About the file that was loaded. */
+const notice = ref('');
 const loadFailed = ref(false);
 
 const name = ref('');
@@ -30,6 +32,7 @@ function fill(ballots: string): boolean {
   const typed = text.value.trim() !== '' && text.value !== filled;
   if (typed && !confirm('Replace the ballots you entered?')) return false;
   filled = ballots;
+  notice.value = '';
   text.value = ballots;
   return true;
 }
@@ -49,6 +52,7 @@ async function onFile(event: Event) {
   try {
     const file = await readBallotsFile(event);
     if (!file || !fill(file.text)) return;
+    notice.value = file.notice;
     suggestName(file.name.replace(/\.[^.]+$/, ''));
   } catch (e) {
     error.value = String(e);
@@ -134,6 +138,7 @@ function formatSize(chars: number) {
             placeholder="One ballot per line, most preferred first:&#10;Alice,Bob,Carol&#10;Bob=Carol,Alice&#10;12: Carol,Alice"
           />
         </p>
+        <p v-if="notice" class="muted">{{ notice }}</p>
         <div class="row">
           <label class="button">
             Load a file…
