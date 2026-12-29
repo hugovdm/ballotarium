@@ -11,8 +11,19 @@ const busy = ref(false);
 
 /** The sample as generated: no need to ask before dropping that. */
 let sample = '';
+/** What the sample button or a file last put in the text box. */
+let filled = '';
 const dirty = computed(() => text.value.trim() !== '' && text.value !== sample);
 useUnsavedWarning(dirty);
+
+/** Puts a sample or a file in the text box, unless that would lose typing. */
+function fill(ballots: string): boolean {
+  const typed = text.value.trim() !== '' && text.value !== filled;
+  if (typed && !confirm('Replace the ballots you entered?')) return false;
+  filled = ballots;
+  text.value = ballots;
+  return true;
+}
 
 async function refresh() {
   try {
@@ -27,8 +38,7 @@ async function onFile(event: Event) {
   error.value = '';
   try {
     const file = await readBallotsFile(event);
-    if (!file) return;
-    text.value = file.text;
+    if (!file || !fill(file.text)) return;
     if (!name.value) name.value = file.name.replace(/\.[^.]+$/, '');
   } catch (e) {
     error.value = String(e);
@@ -36,8 +46,9 @@ async function onFile(event: Event) {
 }
 
 function useSample() {
-  sample = sampleBallots(2000, 20);
-  text.value = sample;
+  const ballots = sampleBallots(2000, 20);
+  if (!fill(ballots)) return;
+  sample = ballots;
   if (!name.value) name.value = 'Sample: 2000 voters, 20 candidates';
 }
 
