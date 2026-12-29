@@ -76,6 +76,21 @@ describe('PairwiseGraph on a phone', () => {
       .toMatchScreenshot('graph-phone');
   });
 
+  it('keeps names with the same start apart', async () => {
+    const names = Array.from(
+      { length: 6 },
+      (_, i) => `Council candidate ${i + 1}`,
+    );
+    const screen = await render(PairwiseGraph, {
+      props: { matrix: pairwiseMatrix(parseBallots(names.join(','))) },
+    });
+    await fontsLoaded();
+    await expect.element(screen.getByText(/^Coun.*…1$/)).toBeVisible();
+    await expect
+      .element(screen.container.firstElementChild!)
+      .toMatchScreenshot('graph-phone-similar-names');
+  });
+
   it('shortens long names, and shows the full one when selected', async () => {
     const full = 'Alexandria Montgomery-Fitzgerald';
     const screen = await render(PairwiseGraph, {
@@ -99,6 +114,18 @@ describe('PairwiseGraph on a phone', () => {
 });
 
 describe('PairwiseGraph interaction', () => {
+  it('shows an arrow at exactly the smallest margin', async () => {
+    // 7 / 100 * 100 is a little more than 7 in floating point.
+    const matrix = pairwiseMatrix(parseBallots('53: A,B\n46: B,A\n1: A=B'));
+    const screen = await render(PairwiseGraph, { props: { matrix } });
+    const arrows = () => screen.container.querySelectorAll('polyline').length;
+    await screen.getByRole('slider').fill('7');
+    await expect.element(screen.getByText(/under 7%/)).toBeVisible();
+    expect(arrows()).toBe(1);
+    await screen.getByRole('slider').fill('8');
+    await expect.poll(arrows).toBe(0);
+  });
+
   it('selects a candidate with the keyboard', async () => {
     const screen = await render(PairwiseGraph, {
       props: { matrix: tennessee },

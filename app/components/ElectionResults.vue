@@ -47,10 +47,15 @@ const problemLines = computed(
 <template>
   <section>
     <div class="row">
-      <strong>{{ parsed.voterCount }}</strong> voters ·
-      <strong>{{ parsed.candidates.length }}</strong> candidates ·
-      <span v-if="parsed.candidates.length < 2" class="muted"
+      <strong>{{ parsed.voterCount }}</strong>
+      {{ parsed.voterCount === 1 ? 'voter' : 'voters' }} ·
+      <strong>{{ parsed.candidates.length }}</strong>
+      {{ parsed.candidates.length === 1 ? 'candidate' : 'candidates' }} ·
+      <span v-if="parsed.candidates.length === 0" class="muted"
         >add ballots to see results</span
+      >
+      <span v-else-if="parsed.candidates.length === 1" class="muted"
+        >nobody to compare {{ parsed.candidates[0] }} with</span
       >
       <span v-else-if="tooMany" class="error">too many to compare</span>
       <span v-else-if="outcome?.winner"

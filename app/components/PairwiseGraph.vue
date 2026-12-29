@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PairwiseMatrix } from '~/utils/pairwise';
+import type { PairwiseEdge, PairwiseMatrix } from '~/utils/pairwise';
 
 /**
  * The pairwise preference graph: one node per candidate on a circle, and an
@@ -76,10 +76,10 @@ const nodes = computed(() =>
   }),
 );
 
-/** The smallest margin to draw, in voters. */
-const threshold = computed(
-  () => (minMarginPct.value / 100) * props.matrix.voters,
-);
+/** In whole numbers: 7 / 100 * 100 is a little more than 7. */
+function isHidden(e: PairwiseEdge) {
+  return e.margin * 100 < minMarginPct.value * props.matrix.voters;
+}
 
 /**
  * Arrows from a lower-placed candidate to a higher one. The order guarantees
@@ -91,7 +91,7 @@ const cycleArrows = computed(() => {
   );
   return {
     total: arrows.length,
-    hidden: arrows.filter((e) => e.margin < threshold.value).length,
+    hidden: arrows.filter(isHidden).length,
   };
 });
 
@@ -113,7 +113,7 @@ const visibleEdges = computed(() => {
   const r = layout.value.nodeRadius;
   return (
     edges.value
-      .filter((e) => e.margin >= threshold.value)
+      .filter((e) => !isHidden(e))
       .filter(
         (e) =>
           selected.value === null ||

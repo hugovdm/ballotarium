@@ -157,6 +157,15 @@ describe('election page', () => {
     await expect.element(screen.getByText(/disk full/)).not.toBeInTheDocument();
   });
 
+  it('says why one candidate has no results', async () => {
+    const { screen } = await openElection({ name: 'One', ballotsText: 'Ada' });
+    await expect
+      .element(
+        screen.getByText(/1 voter · 1 candidate · nobody to compare Ada/),
+      )
+      .toBeVisible();
+  });
+
   it('can load the same file twice', async () => {
     const { screen } = await openElection({ name: 'File', ballotsText: 'A,B' });
     await screen.getByRole('button', { name: 'Edit' }).click();
@@ -169,6 +178,75 @@ describe('election page', () => {
 });
 
 describe('election list', () => {
+  it('asks before a sample or a file replaces typed ballots', async () => {
+    const { screen } = await open('/');
+    const ballots = screen.getByPlaceholder(/One ballot per line/);
+    const sample = screen.getByRole('button', { name: 'Use sample ballots' });
+    const file = screen.getByLabelText(/Load a file/);
+
+    await ballots.fill('my,own,ballots');
+    confirmSpy.mockReturnValue(false);
+    await sample.click();
+    await file.upload(new File(['C,D'], 'board.txt'));
+    await vi.waitFor(() => expect(confirmSpy).toHaveBeenCalledTimes(2));
+    await expect.element(ballots).toHaveValue('my,own,ballots');
+    await expect
+      .element(screen.getByPlaceholder('Election name'))
+      .toHaveValue('');
+
+    confirmSpy.mockReturnValue(true);
+    await file.upload(new File(['C,D'], 'board.txt'));
+    await expect.element(ballots).toHaveValue('C,D');
+    // Nothing typed since, so nothing to ask.
+    await sample.click();
+    await expect.element(ballots).not.toHaveValue('C,D');
+    expect(confirmSpy).toHaveBeenCalledTimes(3);
+  });
+
+  it('names the election after the last file, unless a name was typed', async () => {
+    const { screen } = await open('/');
+    const name = screen.getByPlaceholder('Election name');
+    const file = screen.getByLabelText(/Load a file/);
+    await screen.getByRole('button', { name: 'Use sample ballots' }).click();
+    await expect
+      .element(name)
+      .toHaveValue('Sample: 2000 voters, 20 candidates');
+    await file.upload(new File(['C,D'], 'board.txt'));
+    await expect.element(name).toHaveValue('board');
+    await name.fill('Mine');
+    await file.upload(new File(['E,F'], 'other.txt'));
+    await expect
+      .element(screen.getByPlaceholder(/One ballot per line/))
+      .toHaveValue('E,F');
+    await expect.element(name).toHaveValue('Mine');
+  });
+
+  it('says so when a file had to be read as Windows-1252', async () => {
+    const { screen } = await open('/');
+    const file = screen.getByLabelText(/Load a file/);
+    const ballots = screen.getByPlaceholder(/One ballot per line/);
+    const bytes = new Uint8Array([0x4a, 0x6f, 0x73, 0xe9]);
+    await file.upload(new File([bytes], 'excel.csv'));
+    await expect.element(ballots).toHaveValue('José');
+    await expect
+      .element(screen.getByText(/excel.csv isn't saved/))
+      .toBeVisible();
+    await file.upload(new File(['Zoë'], 'utf8.csv'));
+    await expect.element(ballots).toHaveValue('Zoë');
+    await expect
+      .element(screen.getByText(/isn't saved/))
+      .not.toBeInTheDocument();
+  });
+
+  it('does not keep saying it is loading when storage fails', async () => {
+    vi.spyOn(elections, 'list').mockRejectedValueOnce(new Error('blocked'));
+    const { screen } = await open('/');
+    await expect
+      .element(screen.getByText("Couldn't load your elections."))
+      .toBeVisible();
+    await expect.element(screen.getByText('Loading…')).not.toBeInTheDocument();
+  });
+
   it('saves without asking, but asks before dropping a draft', async () => {
     const { screen, router } = await open('/');
     await screen.getByPlaceholder('Election name').fill('First');

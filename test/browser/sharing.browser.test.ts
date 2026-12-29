@@ -83,13 +83,25 @@ describe('ElectionResults', () => {
       .toMatchScreenshot('results-cycle-summary');
   });
 
-  it('asks for more ballots with fewer than two candidates', async () => {
+  it('asks for ballots when there are none', async () => {
     const screen = await render(ElectionResults, {
-      props: { ballotsText: 'A\n' },
+      props: { ballotsText: '' },
     });
     await expect
       .element(screen.getByText(/add ballots to see results/))
       .toBeVisible();
     await expect.element(screen.container).toMatchScreenshot('results-empty');
+  });
+
+  it('says there is nobody to compare with one candidate', async () => {
+    const screen = await render(ElectionResults, {
+      props: { ballotsText: 'A\n' },
+    });
+    await expect
+      .element(screen.getByText('nobody to compare A with'))
+      .toBeVisible();
+    await expect
+      .element(screen.container)
+      .toMatchScreenshot('results-one-candidate');
   });
 });
