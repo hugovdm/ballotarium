@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { CASE_STUDIES } from '~/data/caseStudies';
 import type { ElectionSummary } from '~/data/elections';
 
 const elections = useElections();
@@ -85,6 +86,22 @@ function formatSize(chars: number) {
       </ul>
     </section>
 
+    <OpenPrivateElection />
+
+    <section>
+      <h2>Case studies</h2>
+      <p class="muted">
+        Public examples of what Condorcet methods do, and what other methods
+        miss.
+      </p>
+      <ul class="list">
+        <li v-for="c in CASE_STUDIES" :key="c.slug">
+          <NuxtLink :to="`/case-studies/${c.slug}`">{{ c.name }}</NuxtLink>
+          <span class="muted teaser">{{ c.teaser }}</span>
+        </li>
+      </ul>
+    </section>
+
     <section>
       <h2>New election</h2>
       <form @submit.prevent="create">
@@ -133,5 +150,8 @@ function formatSize(chars: number) {
 .list li a {
   font-weight: 600;
   flex: 1 1 12rem;
+}
+.teaser {
+  flex: 2 1 16rem;
 }
 </style>

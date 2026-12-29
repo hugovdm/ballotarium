@@ -49,6 +49,8 @@ export default defineConfig({
           }),
           Components({ dirs: [`${app}/components`], dts: false }),
         ],
+        // Known up front, so Vite doesn't find it mid-run and reload a test.
+        optimizeDeps: { include: ['firebase/firestore'] },
         test: {
           name: 'browser',
           include: ['test/browser/**/*.browser.test.ts'],
