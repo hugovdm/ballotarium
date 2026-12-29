@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Election } from '~/data/elections';
+import type { Election, ElectionInput } from '~/data/elections';
 
 const route = useRoute();
 const elections = useElections();
@@ -41,8 +41,41 @@ watch(text, (t) => {
 onBeforeUnmount(() => clearTimeout(timer));
 
 const parsed = computed(() => parseBallots(analysedText.value));
-const matrix = computed(() => pairwiseMatrix(parsed.value));
-const winner = computed(() => condorcetWinner(matrix.value));
+const tooMany = computed(() => parsed.value.candidates.length > MAX_CANDIDATES);
+/** Null when there is nothing to compare, or too much. */
+const matrix = computed(() =>
+  parsed.value.candidates.length < 2 || tooMany.value
+    ? null
+    : pairwiseMatrix(parsed.value),
+);
+
+/** Who wins, or why nobody does. */
+const outcome = computed(() => {
+  if (!matrix.value) return null;
+  const { candidates } = matrix.value;
+  const winner = condorcetWinner(matrix.value);
+  if (winner !== null) return { winner: candidates[winner]!, reason: '' };
+  const unbeaten = unbeatenCandidates(matrix.value);
+  if (unbeaten.length === 0)
+    return { winner: null, reason: 'there is a cycle at the top' };
+  if (unbeaten.length === 1)
+    return {
+      winner: null,
+      reason: `${candidates[unbeaten[0]!]} is unbeaten, but not without ties`,
+    };
+  return {
+    winner: null,
+    reason:
+      unbeaten.length <= 3
+        ? `${unbeaten.map((i) => candidates[i]).join(' and ')} are unbeaten, but tied`
+        : `${unbeaten.length} candidates are unbeaten, but tied`,
+  };
+});
+
+const MAX_ISSUES = 50;
+const problemLines = computed(
+  () => new Set(parsed.value.issues.map((issue) => issue.line)).size,
+);
 
 const dirty = computed(
   () =>
@@ -51,15 +84,40 @@ const dirty = computed(
       text.value !== election.value.ballotsText),
 );
 
+useUnsavedWarning(dirty);
+
 async function save() {
-  if (!election.value) return;
+  const base = election.value;
+  if (!base) return;
+  const sent = { name: name.value, text: text.value };
+
+  // Send only what was edited here, so that saving a new name doesn't put back
+  // ballots that were since changed in another tab.
+  const patch: Partial<ElectionInput> = {};
+  const newName = sent.name.trim() || 'Untitled election';
+  if (newName !== base.name) patch.name = newName;
+  if (sent.text !== base.ballotsText) patch.ballotsText = sent.text;
+
   saving.value = true;
+  error.value = '';
   try {
-    election.value = await elections.update(election.value.id, {
-      name: name.value.trim() || 'Untitled election',
-      ballotsText: text.value,
-    });
-    name.value = election.value.name;
+    if (patch.ballotsText !== undefined) {
+      const stored = await elections.get(base.id);
+      if (
+        stored &&
+        stored.ballotsText !== base.ballotsText &&
+        stored.ballotsText !== patch.ballotsText &&
+        !confirm(
+          'These ballots were changed in another tab after you opened them here. Replace them with yours?',
+        )
+      )
+        return;
+    }
+    const saved = await elections.update(base.id, patch);
+    election.value = saved;
+    // Show what is stored now, but keep anything typed while saving.
+    if (name.value === sent.name) name.value = saved.name;
+    if (text.value === sent.text) text.value = saved.ballotsText;
   } catch (e) {
     error.value = String(e);
   } finally {
@@ -74,8 +132,13 @@ function revert() {
 }
 
 async function onFile(event: Event) {
-  const file = (event.target as HTMLInputElement).files?.[0];
-  if (file) text.value = await file.text();
+  error.value = '';
+  try {
+    const file = await readBallotsFile(event);
+    if (file) text.value = file.text;
+  } catch (e) {
+    error.value = String(e);
+  }
 }
 
 useHead(() => ({
@@ -102,22 +165,35 @@ useHead(() => ({
           <span v-if="parsed.candidates.length < 2" class="muted"
             >add ballots to see results</span
           >
-          <span v-else-if="winner !== null"
-            >Condorcet winner:
-            <strong>{{ parsed.candidates[winner] }}</strong></span
+          <span v-else-if="tooMany" class="error">too many to compare</span>
+          <span v-else-if="outcome?.winner"
+            >Condorcet winner: <strong>{{ outcome.winner }}</strong></span
           >
-          <span v-else>No Condorcet winner (there is a cycle at the top)</span>
+          <span v-else>No Condorcet winner ({{ outcome?.reason }})</span>
         </div>
+        <p v-if="tooMany" class="hint">
+          The graph and matrix are shown for up to {{ MAX_CANDIDATES }}
+          candidates. Every name between commas counts as a candidate, so check
+          that lines don't start with something else, such as a voter ID or a
+          date. Names found include
+          <template v-for="(c, k) in parsed.candidates.slice(0, 3)" :key="c"
+            ><template v-if="k > 0">, </template><code>{{ c }}</code></template
+          >.
+        </p>
         <details v-if="parsed.issues.length" class="issues">
           <summary class="error">
-            {{ parsed.issues.length }} line{{
-              parsed.issues.length === 1 ? '' : 's'
-            }}
-            with problems
+            {{ problemLines }} line{{ problemLines === 1 ? '' : 's' }} with
+            problems
           </summary>
           <ul>
-            <li v-for="(issue, k) in parsed.issues.slice(0, 50)" :key="k">
+            <li
+              v-for="(issue, k) in parsed.issues.slice(0, MAX_ISSUES)"
+              :key="k"
+            >
               Line {{ issue.line }}: {{ issue.message }}
+            </li>
+            <li v-if="parsed.issues.length > MAX_ISSUES">
+              and {{ parsed.issues.length - MAX_ISSUES }} more
             </li>
           </ul>
         </details>
@@ -126,11 +202,12 @@ useHead(() => ({
       <section>
         <div class="row between">
           <h2>Ballots</h2>
+          <span v-if="dirty && !editing" class="muted">Unsaved changes</span>
           <button type="button" @click="editing = !editing">
             {{ editing ? 'Hide' : 'Edit' }}
           </button>
         </div>
-        <template v-if="editing || dirty">
+        <template v-if="editing">
           <p>
             <input v-model="name" type="text" placeholder="Election name" />
           </p>
@@ -148,7 +225,7 @@ useHead(() => ({
               <input
                 type="file"
                 accept=".txt,.csv,text/plain,text/csv"
-                hidden
+                class="visually-hidden"
                 @change="onFile"
               />
             </label>
@@ -167,7 +244,7 @@ useHead(() => ({
         </template>
       </section>
 
-      <template v-if="parsed.candidates.length >= 2">
+      <template v-if="matrix">
         <section>
           <h2>Pairwise preference graph</h2>
           <PairwiseGraph :matrix="matrix" />
@@ -187,6 +264,9 @@ useHead(() => ({
 }
 .between h2 {
   margin: 0;
+}
+.hint {
+  margin: 0.5rem 0 0;
 }
 .issues {
   margin-top: 0.5rem;

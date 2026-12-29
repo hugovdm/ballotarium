@@ -4,21 +4,35 @@ import type { PairwiseMatrix } from '~/utils/pairwise';
 /**
  * The pairwise preference graph: one node per candidate on a circle, and an
  * arrow from each pairwise winner to the loser, thicker for larger margins.
- * Nodes are placed clockwise from the top by pairwise wins, so most arrows
- * run clockwise; arrows running the other way are drawn in orange, since
- * every Condorcet cycle needs at least one.
- * Click a candidate to show only their contests.
+ * Nodes are placed clockwise from the top in pairwiseOrder, so most arrows
+ * go from an earlier candidate to a later one. Arrows that go back are drawn
+ * in orange: they are where the cycles are.
+ * Click a candidate, or press Enter on one, to show only their contests.
  */
 const props = defineProps<{ matrix: PairwiseMatrix }>();
 
-const SIZE = 800;
-const CENTER = SIZE / 2;
-const RADIUS = 300;
-const NODE_R = 14;
+const MAX_WIDTH = 900;
 
 const selected = ref<number | null>(null);
 /** Hide edges whose margin is below this share of the voters, in percent. */
 const minMarginPct = ref(0);
+
+// The graph is laid out for the width it gets, rather than scaled down to it,
+// so that names stay readable on a phone.
+const container = ref<HTMLElement | null>(null);
+const width = ref(MAX_WIDTH);
+let observer: ResizeObserver | undefined;
+onMounted(() => {
+  const measure = () => {
+    if (container.value)
+      width.value = Math.min(MAX_WIDTH, container.value.clientWidth);
+  };
+  measure();
+  // In the next frame, because the new layout changes the observed height.
+  observer = new ResizeObserver(() => requestAnimationFrame(measure));
+  observer.observe(container.value!);
+});
+onBeforeUnmount(() => observer?.disconnect());
 
 // Every edit re-parses into a new candidates array; only drop the selection
 // when the candidates themselves change.
@@ -32,27 +46,7 @@ watch(
 const record = computed(() => pairwiseRecord(props.matrix));
 const edges = computed(() => pairwiseEdges(props.matrix));
 const maxMargin = computed(() => edges.value[0]?.margin ?? 1);
-
-/** Total voters who expressed a preference between at least one pair. */
-const voters = computed(() => {
-  const { d } = props.matrix;
-  let max = 0;
-  for (let i = 0; i < d.length; i++)
-    for (let j = i + 1; j < d.length; j++)
-      max = Math.max(max, d[i]![j]! + d[j]![i]!);
-  return max || 1;
-});
-
-/** Candidate indices in display order: most pairwise wins first. */
-const order = computed(() =>
-  props.matrix.candidates
-    .map((_, i) => i)
-    .sort((a, b) => {
-      const ra = record.value[a]!,
-        rb = record.value[b]!;
-      return rb.wins - rb.losses - (ra.wins - ra.losses);
-    }),
-);
+const order = computed(() => pairwiseOrder(props.matrix));
 
 /** Display position of each candidate index. */
 const rank = computed(() => {
@@ -63,11 +57,43 @@ const rank = computed(() => {
   return r;
 });
 
-const upsetCount = computed(
-  () =>
-    edges.value.filter((e) => rank.value[e.winner]! > rank.value[e.loser]!)
-      .length,
+const layout = computed(() =>
+  graphLayout(
+    order.value.map((index) => props.matrix.candidates[index]!),
+    width.value,
+  ),
 );
+
+/** The candidates in display order. */
+const nodes = computed(() =>
+  order.value.map((index, k) => {
+    const { wins, losses } = record.value[index]!;
+    return {
+      ...layout.value.nodes[k]!,
+      index,
+      title: `${props.matrix.candidates[index]}: ${wins} wins, ${losses} losses`,
+    };
+  }),
+);
+
+/** The smallest margin to draw, in voters. */
+const threshold = computed(
+  () => (minMarginPct.value / 100) * props.matrix.voters,
+);
+
+/**
+ * Arrows from a lower-placed candidate to a higher one. The order guarantees
+ * that each is part of a cycle, and that every cycle has at least one.
+ */
+const cycleArrows = computed(() => {
+  const arrows = edges.value.filter(
+    (e) => rank.value[e.winner]! > rank.value[e.loser]!,
+  );
+  return {
+    total: arrows.length,
+    hidden: arrows.filter((e) => e.margin < threshold.value).length,
+  };
+});
 
 /** The selected candidate's contests, for reading on touch screens where hover titles don't show. */
 const contests = computed(() => {
@@ -83,37 +109,11 @@ const contests = computed(() => {
     }));
 });
 
-const nodes = computed(() => {
-  const n = order.value.length;
-  const out: {
-    index: number;
-    name: string;
-    x: number;
-    y: number;
-    angle: number;
-    wins: number;
-    losses: number;
-  }[] = [];
-  order.value.forEach((index, k) => {
-    const angle = -Math.PI / 2 + (2 * Math.PI * k) / Math.max(n, 1);
-    out[index] = {
-      index,
-      name: props.matrix.candidates[index]!,
-      x: CENTER + RADIUS * Math.cos(angle),
-      y: CENTER + RADIUS * Math.sin(angle),
-      angle,
-      wins: record.value[index]!.wins,
-      losses: record.value[index]!.losses,
-    };
-  });
-  return out;
-});
-
 const visibleEdges = computed(() => {
-  const threshold = (minMarginPct.value / 100) * voters.value;
+  const r = layout.value.nodeRadius;
   return (
     edges.value
-      .filter((e) => e.margin >= threshold)
+      .filter((e) => e.margin >= threshold.value)
       .filter(
         (e) =>
           selected.value === null ||
@@ -121,31 +121,31 @@ const visibleEdges = computed(() => {
           e.loser === selected.value,
       )
       .map((e) => {
-        const a = nodes.value[e.winner]!,
-          b = nodes.value[e.loser]!;
+        const from = rank.value[e.winner]!,
+          to = rank.value[e.loser]!;
+        const a = layout.value.nodes[from]!,
+          b = layout.value.nodes[to]!;
         const dx = b.x - a.x,
           dy = b.y - a.y;
         const len = Math.hypot(dx, dy) || 1;
         const ux = dx / len,
           uy = dy / len;
         const strength = e.margin / maxMargin.value;
-        // Arrows that run against the display order (a lower-placed candidate
-        // beating a higher one) are where cycles live, so they get their own colour.
         let kind: 'win' | 'loss' | 'plain' | 'upset' =
-          rank.value[e.winner]! > rank.value[e.loser]! ? 'upset' : 'plain';
+          from > to ? 'upset' : 'plain';
         if (selected.value !== null)
           kind = e.winner === selected.value ? 'win' : 'loss';
         return {
           ...e,
           key: `${e.winner}-${e.loser}`,
-          x1: a.x + ux * NODE_R,
-          y1: a.y + uy * NODE_R,
-          x2: b.x - ux * NODE_R,
-          y2: b.y - uy * NODE_R,
+          x1: a.x + ux * r,
+          y1: a.y + uy * r,
+          x2: b.x - ux * r,
+          y2: b.y - uy * r,
           // Arrowhead in the middle of the edge, so heads don't pile up on nodes.
           mx: (a.x + b.x) / 2 + ux * 6,
           my: (a.y + b.y) / 2 + uy * 6,
-          width: 1 + 5 * strength,
+          width: 1 + (r / 3) * strength,
           opacity:
             selected.value !== null
               ? 0.85
@@ -161,29 +161,13 @@ const visibleEdges = computed(() => {
   );
 });
 
-function labelPos(node: { x: number; y: number; angle: number }) {
-  const r = RADIUS + NODE_R + 8;
-  const cos = Math.cos(node.angle);
-  return {
-    x: CENTER + r * cos,
-    y: CENTER + r * Math.sin(node.angle),
-    anchor: Math.abs(cos) < 0.2 ? 'middle' : cos > 0 ? 'start' : 'end',
-    baseline:
-      Math.sin(node.angle) < -0.8
-        ? 'auto'
-        : Math.sin(node.angle) > 0.8
-          ? 'hanging'
-          : 'middle',
-  };
-}
-
 function toggle(i: number) {
   selected.value = selected.value === i ? null : i;
 }
 </script>
 
 <template>
-  <div class="graph">
+  <div ref="container" class="graph">
     <div class="controls">
       <label>
         Hide margins under {{ minMarginPct }}% of voters
@@ -191,7 +175,7 @@ function toggle(i: number) {
           v-model.number="minMarginPct"
           type="range"
           min="0"
-          max="50"
+          max="100"
           step="1"
         />
       </label>
@@ -201,23 +185,34 @@ function toggle(i: number) {
         <button type="button" @click="selected = null">Show all</button>
       </span>
       <span v-else class="hint">
-        <template v-if="upsetCount > 0">
+        <template v-if="cycleArrows.total > 0">
           <span class="upset"
-            >{{ upsetCount }} orange arrow{{
-              upsetCount === 1 ? '' : 's'
+            >{{ cycleArrows.total }} orange arrow{{
+              cycleArrows.total === 1 ? '' : 's'
             }}</span
           >
-          run{{ upsetCount === 1 ? 's' : '' }} against the order (part of a
-          cycle).
+          run{{ cycleArrows.total === 1 ? 's' : '' }} against the order (part of
+          a cycle<template v-if="cycleArrows.hidden > 0"
+            >, {{ cycleArrows.hidden }} hidden</template
+          >).
         </template>
-        <template v-else>No cycles: every arrow runs clockwise.</template>
+        <template v-else-if="edges.length === 0"
+          >No arrows: every pair is tied.</template
+        >
+        <template v-else
+          >No cycles: clockwise from the top, candidates only beat those after
+          them.</template
+        >
         Tap a candidate to see only their contests.
       </span>
     </div>
 
     <svg
-      :viewBox="`-60 -20 ${SIZE + 120} ${SIZE + 40}`"
-      role="img"
+      :width="layout.width"
+      :height="layout.height"
+      :viewBox="`0 0 ${layout.width} ${layout.height}`"
+      :font-size="layout.fontSize"
+      role="group"
       aria-label="Pairwise preference graph"
     >
       <defs>
@@ -228,8 +223,8 @@ function toggle(i: number) {
           viewBox="0 0 10 10"
           refX="5"
           refY="5"
-          markerWidth="14"
-          markerHeight="14"
+          :markerWidth="layout.arrowSize"
+          :markerHeight="layout.arrowSize"
           markerUnits="userSpaceOnUse"
           orient="auto"
         >
@@ -258,19 +253,23 @@ function toggle(i: number) {
           selected: selected === node.index,
           dimmed: selected !== null && selected !== node.index,
         }"
+        role="button"
+        tabindex="0"
+        :aria-pressed="selected === node.index"
+        :aria-label="node.title"
         @click="toggle(node.index)"
+        @keydown.enter.space.prevent="toggle(node.index)"
       >
-        <title>
-          {{ node.name }}: {{ node.wins }} wins, {{ node.losses }} losses
-        </title>
-        <circle :cx="node.x" :cy="node.y" :r="NODE_R" />
+        <title>{{ node.title }}</title>
+        <circle class="hit" :cx="node.x" :cy="node.y" :r="layout.hitRadius" />
+        <circle class="dot" :cx="node.x" :cy="node.y" :r="layout.nodeRadius" />
         <text
-          :x="labelPos(node).x"
-          :y="labelPos(node).y"
-          :text-anchor="labelPos(node).anchor"
-          :dominant-baseline="labelPos(node).baseline"
+          :x="node.labelX"
+          :y="node.labelY"
+          :text-anchor="node.anchor"
+          :dominant-baseline="node.baseline"
         >
-          {{ node.name }}
+          {{ node.label }}
         </text>
       </g>
     </svg>
@@ -302,10 +301,9 @@ function toggle(i: number) {
 
 <style scoped>
 .graph svg {
-  width: 100%;
-  max-width: 900px;
-  height: auto;
   display: block;
+  /* Label widths are estimates: let one that is wider spill into the margin. */
+  overflow: visible;
   margin: 0 auto;
 }
 .controls {
@@ -370,19 +368,28 @@ function toggle(i: number) {
 .node {
   cursor: pointer;
 }
-.node circle {
+.node:focus {
+  outline: none;
+}
+.node:focus-visible .dot {
+  stroke: #ea580c;
+  stroke-width: 4;
+}
+.node .hit {
+  fill: transparent;
+}
+.node .dot {
   fill: #fff;
   stroke: #1e3a8a;
   stroke-width: 2;
 }
-.node.selected circle {
+.node.selected .dot {
   fill: #1e3a8a;
 }
 .node.dimmed text {
   fill: #888;
 }
 .node text {
-  font-size: 18px;
   fill: #111;
   user-select: none;
 }

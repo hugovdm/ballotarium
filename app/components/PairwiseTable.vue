@@ -4,20 +4,12 @@ import type { PairwiseMatrix } from '~/utils/pairwise';
 /**
  * The pairwise matrix: the cell in row A, column B is the number of voters
  * who rank A above B. Green where A wins that contest, red where A loses.
- * Rows are ordered by pairwise wins minus losses.
+ * Rows are in the same order as the graph: see pairwiseOrder.
  */
 const props = defineProps<{ matrix: PairwiseMatrix }>();
 
 const record = computed(() => pairwiseRecord(props.matrix));
-const order = computed(() =>
-  props.matrix.candidates
-    .map((_, i) => i)
-    .sort((a, b) => {
-      const ra = record.value[a]!,
-        rb = record.value[b]!;
-      return rb.wins - rb.losses - (ra.wins - ra.losses);
-    }),
-);
+const order = computed(() => pairwiseOrder(props.matrix));
 
 function cellClass(i: number, j: number) {
   if (i === j) return 'self';
