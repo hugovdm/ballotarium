@@ -1,5 +1,4 @@
 import type { Firestore } from 'firebase/firestore';
-import type { Sealed } from '~/utils/encryption';
 import type { SealedElectionStore } from './sealedElections';
 
 /**
