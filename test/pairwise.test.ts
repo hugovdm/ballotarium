@@ -4,6 +4,9 @@ import {
   condorcetWinner,
   pairwiseEdges,
   pairwiseMatrix,
+  pairwiseOrder,
+  pairwiseRecord,
+  unbeatenCandidates,
 } from '../app/utils/pairwise';
 import { sampleBallots } from '../app/utils/sampleBallots';
 
@@ -105,5 +108,74 @@ describe('pairwiseMatrix', () => {
       for (let j = 0; j < 20; j++)
         if (i !== j)
           expect(m.d[i]![j]! + m.d[j]![i]!).toBeLessThanOrEqual(2000);
+  });
+});
+
+/**
+ * Ballots where exactly the given pairs are decided ('AB': A beats B by 2)
+ * and all others are tied.
+ */
+function contests(candidates: string, beats: string[]) {
+  const text = beats.flatMap((pair) => {
+    const [x, y] = [...pair];
+    const rest = [...candidates].filter((c) => !pair.includes(c)).join('=');
+    return [`${x},${y},${rest}`, `${rest},${x},${y}`];
+  });
+  return pairwiseMatrix(parseBallots(text.join('\n')));
+}
+
+function orderNames(m: ReturnType<typeof pairwiseMatrix>) {
+  return pairwiseOrder(m)
+    .map((i) => m.candidates[i])
+    .join('');
+}
+
+/** Arrows from a lower-placed candidate to a higher one, as 'winner>loser'. */
+function backwardArrows(m: ReturnType<typeof pairwiseMatrix>) {
+  const order = pairwiseOrder(m);
+  return pairwiseEdges(m)
+    .filter((e) => order.indexOf(e.winner) > order.indexOf(e.loser))
+    .map((e) => `${m.candidates[e.winner]}>${m.candidates[e.loser]}`);
+}
+
+describe('ties', () => {
+  it('counts every voter, also those without a preference', () => {
+    expect(pairwiseMatrix(parseBallots('9: A=B\n1: A,B')).voters).toBe(10);
+  });
+
+  it('tells a tie at the top from a cycle', () => {
+    const tie = pairwiseMatrix(parseBallots('A,B\nB,A'));
+    expect(condorcetWinner(tie)).toBeNull();
+    expect(unbeatenCandidates(tie)).toEqual([0, 1]);
+
+    const cycle = pairwiseMatrix(parseBallots('A,B,C\nB,C,A\nC,A,B'));
+    expect(condorcetWinner(cycle)).toBeNull();
+    expect(unbeatenCandidates(cycle)).toEqual([]);
+  });
+});
+
+describe('pairwiseOrder', () => {
+  it('puts the most wins first', () => {
+    const m = pairwiseMatrix(parseBallots('C,A,B\nC,A,B\nA,C,B'));
+    expect(orderNames(m)).toBe('CAB');
+  });
+
+  it('has no backward arrow without a cycle, even with ties', () => {
+    // A beats B, but B has the better balance of wins and losses.
+    const m = contests('ABCDEF', ['AB', 'BE', 'BF', 'CA', 'DA']);
+    const net = pairwiseRecord(m).map((r) => r.wins - r.losses);
+    expect(net[m.candidates.indexOf('A')]).toBeLessThan(
+      net[m.candidates.indexOf('B')]!,
+    );
+    expect(backwardArrows(m)).toEqual([]);
+  });
+
+  it('has backward arrows only between candidates in the cycle', () => {
+    // A, B and C beat each other in a circle; D loses to C only.
+    const m = contests('ABCD', ['AB', 'BC', 'CA', 'CD']);
+    const arrows = backwardArrows(m);
+    expect(arrows).toHaveLength(1);
+    expect(['A>B', 'B>C', 'C>A']).toContain(arrows[0]);
+    expect(orderNames(m).at(-1)).toBe('D');
   });
 });

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Election } from '~/data/elections';
+import type { Election, ElectionInput } from '~/data/elections';
 
 const route = useRoute();
 const elections = useElections();
@@ -47,15 +47,40 @@ const dirty = computed(
       text.value !== election.value.ballotsText),
 );
 
+useUnsavedWarning(dirty);
+
 async function save() {
-  if (!election.value) return;
+  const base = election.value;
+  if (!base) return;
+  const sent = { name: name.value, text: text.value };
+
+  // Send only what was edited here, so that saving a new name doesn't put back
+  // ballots that were since changed in another tab.
+  const patch: Partial<ElectionInput> = {};
+  const newName = sent.name.trim() || 'Untitled election';
+  if (newName !== base.name) patch.name = newName;
+  if (sent.text !== base.ballotsText) patch.ballotsText = sent.text;
+
   saving.value = true;
+  error.value = '';
   try {
-    election.value = await elections.update(election.value.id, {
-      name: name.value.trim() || 'Untitled election',
-      ballotsText: text.value,
-    });
-    name.value = election.value.name;
+    if (patch.ballotsText !== undefined) {
+      const stored = await elections.get(base.id);
+      if (
+        stored &&
+        stored.ballotsText !== base.ballotsText &&
+        stored.ballotsText !== patch.ballotsText &&
+        !confirm(
+          'These ballots were changed in another tab after you opened them here. Replace them with yours?',
+        )
+      )
+        return;
+    }
+    const saved = await elections.update(base.id, patch);
+    election.value = saved;
+    // Show what is stored now, but keep anything typed while saving.
+    if (name.value === sent.name) name.value = saved.name;
+    if (text.value === sent.text) text.value = saved.ballotsText;
   } catch (e) {
     error.value = String(e);
   } finally {
@@ -70,8 +95,13 @@ function revert() {
 }
 
 async function onFile(event: Event) {
-  const file = (event.target as HTMLInputElement).files?.[0];
-  if (file) text.value = await file.text();
+  error.value = '';
+  try {
+    const file = await readBallotsFile(event);
+    if (file) text.value = file.text;
+  } catch (e) {
+    error.value = String(e);
+  }
 }
 
 useHead(() => ({
@@ -95,11 +125,12 @@ useHead(() => ({
         <section>
           <div class="row between">
             <h2>Ballots</h2>
+            <span v-if="dirty && !editing" class="muted">Unsaved changes</span>
             <button type="button" @click="editing = !editing">
               {{ editing ? 'Hide' : 'Edit' }}
             </button>
           </div>
-          <template v-if="editing || dirty">
+          <template v-if="editing">
             <p>
               <input v-model="name" type="text" placeholder="Election name" />
             </p>
@@ -117,7 +148,7 @@ useHead(() => ({
                 <input
                   type="file"
                   accept=".txt,.csv,text/plain,text/csv"
-                  hidden
+                  class="visually-hidden"
                   @change="onFile"
                 />
               </label>
@@ -135,6 +166,7 @@ useHead(() => ({
             </div>
           </template>
         </section>
+
         <ShareElection :election="election" :dirty="dirty" />
       </ElectionResults>
     </template>

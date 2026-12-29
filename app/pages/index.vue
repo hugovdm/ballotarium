@@ -9,6 +9,11 @@ const name = ref('');
 const text = ref('');
 const busy = ref(false);
 
+/** The sample as generated: no need to ask before dropping that. */
+let sample = '';
+const dirty = computed(() => text.value.trim() !== '' && text.value !== sample);
+useUnsavedWarning(dirty);
+
 async function refresh() {
   try {
     list.value = await elections.list();
@@ -19,24 +24,33 @@ async function refresh() {
 onMounted(refresh);
 
 async function onFile(event: Event) {
-  const file = (event.target as HTMLInputElement).files?.[0];
-  if (!file) return;
-  text.value = await file.text();
-  if (!name.value) name.value = file.name.replace(/\.[^.]+$/, '');
+  error.value = '';
+  try {
+    const file = await readBallotsFile(event);
+    if (!file) return;
+    text.value = file.text;
+    if (!name.value) name.value = file.name.replace(/\.[^.]+$/, '');
+  } catch (e) {
+    error.value = String(e);
+  }
 }
 
 function useSample() {
-  text.value = sampleBallots(2000, 20);
+  sample = sampleBallots(2000, 20);
+  text.value = sample;
   if (!name.value) name.value = 'Sample: 2000 voters, 20 candidates';
 }
 
 async function create() {
   busy.value = true;
+  error.value = '';
   try {
     const e = await elections.create({
       name: name.value.trim() || 'Untitled election',
       ballotsText: text.value,
     });
+    // Saved, so there is nothing left to lose by leaving.
+    text.value = '';
     await navigateTo(`/elections/${e.id}`);
   } catch (e) {
     error.value = String(e);
@@ -47,6 +61,7 @@ async function create() {
 
 async function remove(e: ElectionSummary) {
   if (!confirm(`Delete "${e.name}"? This can't be undone.`)) return;
+  error.value = '';
   try {
     await elections.remove(e.id);
   } catch (err) {
@@ -102,7 +117,7 @@ function formatSize(chars: number) {
             <input
               type="file"
               accept=".txt,.csv,text/plain,text/csv"
-              hidden
+              class="visually-hidden"
               @change="onFile"
             />
           </label>

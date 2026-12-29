@@ -30,7 +30,10 @@ Candidates a ballot leaves out rank below every candidate on it.
   `app/composables/useSharedElections.ts` encrypts, decrypts and picks the
   Firestore implementation. `app/plugins/firebase.client.ts` loads the
   Firebase SDK lazily, in the browser only.
-- `app/components/PairwiseGraph.vue`, `PairwiseTable.vue`: the graph and matrix.
+- `app/components/PairwiseGraph.vue`, `PairwiseTable.vue`: the graph and matrix,
+  drawn for up to 100 candidates.
+- `app/utils/graphLayout.ts`: where the graph draws each candidate, for the
+  width it has.
 
 ## Encrypted sharing
 
