@@ -1,7 +1,14 @@
-import { IDBFactory } from 'fake-indexeddb';
+import { forceCloseDatabase, IDBFactory, IDBObjectStore } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ElectionRepository } from '../app/data/elections';
 import { createIndexedDbElectionRepository } from '../app/data/indexedDbElections';
+
+function settled(req: IDBRequest): Promise<void> {
+  return new Promise((resolve, reject) => {
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
 
 describe('IndexedDB election repository', () => {
   let repo: ElectionRepository;
@@ -90,5 +97,81 @@ describe('IndexedDB election repository', () => {
       // @ts-expect-error restore the original absence
       else delete globalThis.indexedDB;
     }
+  });
+
+  it('keeps both changes when two updates overlap', async () => {
+    const factory = new IDBFactory();
+    const tabA = createIndexedDbElectionRepository(factory);
+    const tabB = createIndexedDbElectionRepository(factory);
+    const e = await tabA.create({ name: 'Old', ballotsText: 'A,B' });
+    await Promise.all([
+      tabA.update(e.id, { name: 'New' }),
+      tabB.update(e.id, { ballotsText: 'B,A,C' }),
+    ]);
+    expect(await tabA.get(e.id)).toMatchObject({
+      name: 'New',
+      ballotsText: 'B,A,C',
+      size: 5,
+    });
+  });
+
+  it('does not bring back an election removed during an update', async () => {
+    const e = await repo.create({ name: 'Gone', ballotsText: 'A' });
+    await Promise.allSettled([
+      repo.update(e.id, { name: 'Back' }),
+      repo.remove(e.id),
+    ]);
+    expect(await repo.get(e.id)).toBeNull();
+    expect(await repo.list()).toEqual([]);
+  });
+
+  it('gives the reason when a write fails, and saves nothing', async () => {
+    const put = IDBObjectStore.prototype.put;
+    const spy = vi
+      .spyOn(IDBObjectStore.prototype, 'put')
+      .mockImplementation(function (this: IDBObjectStore, value) {
+        put.call(this, value);
+        // A second add with the same key makes the request itself fail.
+        return this.add(value);
+      });
+    try {
+      await expect(
+        repo.create({ name: 'X', ballotsText: 'A' }),
+      ).rejects.toMatchObject({ name: 'ConstraintError' });
+    } finally {
+      spy.mockRestore();
+    }
+    expect(await repo.list()).toEqual([]);
+  });
+
+  it('reopens after the browser closes the database', async () => {
+    const factory = new IDBFactory();
+    const open = vi.spyOn(factory, 'open');
+    const r = createIndexedDbElectionRepository(factory);
+    const e = await r.create({ name: 'Kept', ballotsText: 'A' });
+    forceCloseDatabase(open.mock.results[0]!.value.result);
+    // The close event arrives as a separate task.
+    await vi.waitFor(async () => expect(await r.get(e.id)).toEqual(e));
+    expect(open).toHaveBeenCalledTimes(2);
+  });
+
+  it('lets another tab delete or upgrade the database, then reopens', async () => {
+    const factory = new IDBFactory();
+    const r = createIndexedDbElectionRepository(factory);
+    await r.create({ name: 'Club', ballotsText: 'A' });
+    await settled(factory.deleteDatabase('ballotarium'));
+    expect(await r.list()).toEqual([]);
+  });
+
+  it('tries again after a failed open', async () => {
+    const factory = new IDBFactory();
+    // A newer schema than this code knows makes its open fail.
+    const newer = factory.open('ballotarium', 99);
+    await settled(newer);
+    newer.result.close();
+    const r = createIndexedDbElectionRepository(factory);
+    await expect(r.list()).rejects.toMatchObject({ name: 'VersionError' });
+    await settled(factory.deleteDatabase('ballotarium'));
+    expect(await r.list()).toEqual([]);
   });
 });
