@@ -1,78 +1,91 @@
 <script setup lang="ts">
-import type { Election } from '~/data/elections'
+import type { Election } from '~/data/elections';
 
-const route = useRoute()
-const elections = useElections()
+const route = useRoute();
+const elections = useElections();
 
-const election = ref<Election | null>(null)
-const notFound = ref(false)
-const error = ref('')
+const election = ref<Election | null>(null);
+const notFound = ref(false);
+const error = ref('');
 
-const name = ref('')
-const text = ref('')
+const name = ref('');
+const text = ref('');
 /** The text the results are computed from, trailing edits by a moment. */
-const analysedText = ref('')
-const saving = ref(false)
-const editing = ref(false)
+const analysedText = ref('');
+const saving = ref(false);
+const editing = ref(false);
 
 onMounted(async () => {
   try {
-    const e = await elections.get(String(route.params.id))
+    const e = await elections.get(String(route.params.id));
     if (!e) {
-      notFound.value = true
-      return
+      notFound.value = true;
+      return;
     }
-    election.value = e
-    name.value = e.name
-    text.value = e.ballotsText
-    analysedText.value = e.ballotsText
+    election.value = e;
+    name.value = e.name;
+    text.value = e.ballotsText;
+    analysedText.value = e.ballotsText;
   } catch (e) {
-    error.value = String(e)
+    error.value = String(e);
   }
-})
+});
 
-let timer: ReturnType<typeof setTimeout> | undefined
+let timer: ReturnType<typeof setTimeout> | undefined;
 watch(text, (t) => {
-  clearTimeout(timer)
-  timer = setTimeout(() => { analysedText.value = t }, 300)
-})
-onBeforeUnmount(() => clearTimeout(timer))
+  clearTimeout(timer);
+  timer = setTimeout(() => {
+    analysedText.value = t;
+  }, 300);
+});
+onBeforeUnmount(() => clearTimeout(timer));
 
-const dirty = computed(() =>
-  election.value !== null && (name.value !== election.value.name || text.value !== election.value.ballotsText))
+const dirty = computed(
+  () =>
+    election.value !== null &&
+    (name.value !== election.value.name ||
+      text.value !== election.value.ballotsText),
+);
 
 /** Asks before edits are lost by going to another page or election. */
 function mayLeave() {
-  return !dirty.value || confirm('Leave without saving your changes?')
+  return !dirty.value || confirm('Leave without saving your changes?');
 }
-onBeforeRouteLeave(mayLeave)
-onBeforeRouteUpdate(to => to.params.id === route.params.id || mayLeave())
+onBeforeRouteLeave(mayLeave);
+onBeforeRouteUpdate((to) => to.params.id === route.params.id || mayLeave());
 
 async function save() {
-  if (!election.value) return
-  saving.value = true
+  if (!election.value) return;
+  saving.value = true;
   try {
-    election.value = await elections.update(election.value.id, { name: name.value.trim() || 'Untitled election', ballotsText: text.value })
-    name.value = election.value.name
+    election.value = await elections.update(election.value.id, {
+      name: name.value.trim() || 'Untitled election',
+      ballotsText: text.value,
+    });
+    name.value = election.value.name;
   } catch (e) {
-    error.value = String(e)
+    error.value = String(e);
   } finally {
-    saving.value = false
+    saving.value = false;
   }
 }
 
 function revert() {
-  if (!election.value) return
-  name.value = election.value.name
-  text.value = election.value.ballotsText
+  if (!election.value) return;
+  name.value = election.value.name;
+  text.value = election.value.ballotsText;
 }
 
 async function onFile(event: Event) {
-  const file = (event.target as HTMLInputElement).files?.[0]
-  if (file) text.value = await file.text()
+  const file = (event.target as HTMLInputElement).files?.[0];
+  if (file) text.value = await file.text();
 }
 
-useHead(() => ({ title: election.value ? `${election.value.name} · Ballotarium` : 'Ballotarium' }))
+useHead(() => ({
+  title: election.value
+    ? `${election.value.name} · Ballotarium`
+    : 'Ballotarium',
+}));
 </script>
 
 <template>
@@ -89,23 +102,43 @@ useHead(() => ({ title: election.value ? `${election.value.name} · Ballotarium`
         <section>
           <div class="row between">
             <h2>Ballots</h2>
-            <button type="button" @click="editing = !editing">{{ editing ? 'Hide' : 'Edit' }}</button>
+            <button type="button" @click="editing = !editing">
+              {{ editing ? 'Hide' : 'Edit' }}
+            </button>
           </div>
           <template v-if="editing || dirty">
-            <p><input v-model="name" type="text" placeholder="Election name"></p>
+            <p>
+              <input v-model="name" type="text" placeholder="Election name" />
+            </p>
             <p><textarea v-model="text" rows="12" spellcheck="false" /></p>
             <p class="muted">
-              One ballot per line, most preferred first, separated by commas. Use = for ties
-              (<code>Bob=Carol,Alice</code>) and a count prefix for repeated ballots (<code>12: Carol,Alice</code>).
-              Candidates left off a ballot rank below the ones on it. Lines starting with # are ignored.
+              One ballot per line, most preferred first, separated by commas.
+              Use = for ties (<code>Bob=Carol,Alice</code>) and a count prefix
+              for repeated ballots (<code>12: Carol,Alice</code>). Candidates
+              left off a ballot rank below the ones on it. Lines starting with #
+              are ignored.
             </p>
             <div class="row">
               <label class="button">
                 Replace from file…
-                <input type="file" accept=".txt,.csv,text/plain,text/csv" hidden @change="onFile">
+                <input
+                  type="file"
+                  accept=".txt,.csv,text/plain,text/csv"
+                  hidden
+                  @change="onFile"
+                />
               </label>
-              <button type="button" :disabled="!dirty" @click="revert">Discard changes</button>
-              <button type="button" class="primary" :disabled="!dirty || saving" @click="save">Save</button>
+              <button type="button" :disabled="!dirty" @click="revert">
+                Discard changes
+              </button>
+              <button
+                type="button"
+                class="primary"
+                :disabled="!dirty || saving"
+                @click="save"
+              >
+                Save
+              </button>
             </div>
           </template>
         </section>
@@ -116,6 +149,10 @@ useHead(() => ({ title: election.value ? `${election.value.name} · Ballotarium`
 </template>
 
 <style scoped>
-.between { justify-content: space-between; }
-.between h2 { margin: 0; }
+.between {
+  justify-content: space-between;
+}
+.between h2 {
+  margin: 0;
+}
 </style>

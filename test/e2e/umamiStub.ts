@@ -1,9 +1,9 @@
-import type { BrowserContext } from '@playwright/test'
+import type { BrowserContext } from '@playwright/test';
 
 /** Never contacted: every request to this host is answered by stubUmami(). */
-const UMAMI_ORIGIN = 'https://umami.test'
-export const UMAMI_SRC = `${UMAMI_ORIGIN}/script.js`
-export const UMAMI_WEBSITE_ID = 'e2e'
+const UMAMI_ORIGIN = 'https://umami.test';
+export const UMAMI_SRC = `${UMAMI_ORIGIN}/script.js`;
+export const UMAMI_WEBSITE_ID = 'e2e';
 
 /**
  * A stand-in for Umami's tracker that is careless on purpose: it reports the
@@ -27,11 +27,16 @@ const TRACKER = `(function () {
     };
   });
   send();
-})();`
+})();`;
 
 export async function stubUmami(context: BrowserContext) {
-  await context.route(`${UMAMI_ORIGIN}/**`, route =>
+  await context.route(`${UMAMI_ORIGIN}/**`, (route) =>
     route.request().url() === UMAMI_SRC
       ? route.fulfill({ contentType: 'text/javascript', body: TRACKER })
-      : route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, body: '' }))
+      : route.fulfill({
+          status: 200,
+          headers: { 'access-control-allow-origin': '*' },
+          body: '',
+        }),
+  );
 }

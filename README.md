@@ -118,3 +118,13 @@ ballots. `npm run test:e2e:built` skips the build and tests the last one.
 
 Ballot names can't contain `,` or `=`. A line that starts with digits and `:`
 is always a count prefix; any other `:` is part of a name.
+
+## Linting and formatting
+
+Prettier formats the code (semicolons, single quotes) and ESLint checks it for
+problems. CI runs both.
+
+```bash
+npm run format    # reformat everything
+npm run lint:fix  # lint, fixing what can be fixed
+```

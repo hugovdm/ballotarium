@@ -10,15 +10,17 @@
  * the scrub script runs first in <head>.
  */
 export default defineNuxtPlugin(() => {
-  const { websiteId, src } = useRuntimeConfig().public.umami
-  if (!websiteId) return
+  const { websiteId, src } = useRuntimeConfig().public.umami;
+  if (!websiteId) return;
   useHead({
-    script: [{
-      'src': src,
-      'defer': true,
-      'data-website-id': websiteId,
-      'data-exclude-hash': 'true',
-      'data-before-send': '__ballotariumUmamiBeforeSend',
-    }],
-  })
-})
+    script: [
+      {
+        src: src,
+        defer: true,
+        'data-website-id': websiteId,
+        'data-exclude-hash': 'true',
+        'data-before-send': '__ballotariumUmamiBeforeSend',
+      },
+    ],
+  });
+});
